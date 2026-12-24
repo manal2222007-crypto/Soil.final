@@ -477,11 +477,13 @@ function socialApiLayer(){
   const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
   ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart','friendJoinRoom'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
   const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
-  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ابعتوا الأكواد لبعض مرة واحدة. طلب الإضافة هيظهر في جرس الإشعارات فوق، وبعد القبول هتفضلوا أصدقاء وتقدروا تتحدوا أو تذاكروا سوا.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
+  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفوا الأكواد مرة واحدة، وبعد القبول تقدري تعملي تحديًا أو جلسة مذاكرة تضم كل أصدقائك المقبولين، من غير حد أقصى للأعضاء.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><div class="mob-friend-group-actions"><button id="mobCreateFriendsChallenge" class="mob-action primary">🏆 تحدي أصدقائي</button><button id="mobCreateFriendsStudy" class="mob-action">📚 مذاكرة مع أصدقائي</button></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
   const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
   $('#mobMyFriendCode').value=uid;
   $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);status('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
   $('#mobAddFriendByCode').onclick=addFriendByCode;
+  $('#mobCreateFriendsChallenge').onclick=()=>createFriendsRoom('friend-group-create');
+  $('#mobCreateFriendsStudy').onclick=()=>createFriendsRoom('friend-study-create');
   $('#mobFriendCodesList').addEventListener('click',event=>{
    const challenge=event.target.closest('[data-code-challenge]');
    if(challenge){sendChallenge(challenge.dataset.codeChallenge);return}
@@ -520,9 +522,19 @@ function socialApiLayer(){
  async function sendFriendStudy(code){
   try{
    const result=await api('friend-study-create',{target:code,duration:25});
-   status('بعتنا دعوة مذاكرة ثنائية لصديقتك. هتظهر عندها في الإشعارات 💗');
+   status('بعتنا دعوة مذاكرة لصديقتك. هتظهر عندها في الإشعارات 💗');
    if(typeof window.mobOpenGroupRoom==='function')window.mobOpenGroupRoom(result.event);else window.__mobPendingGroupEvent=result.event;
   }catch(error){status(error.message,true)}
+ }
+ async function createFriendsRoom(action){
+  const buttons=[$('#mobCreateFriendsChallenge'),$('#mobCreateFriendsStudy')].filter(Boolean);
+  buttons.forEach(button=>button.disabled=true);
+  try{
+   const result=await api(action,{target:'all',duration:25,title:action==='friend-group-create'?'تحدي الأصدقاء':'مذاكرة مع الأصدقاء'});
+   status('الغرفة اتعملت! بعتنا الدعوة لكل أصدقائك المقبولين ('+(result.invitedCount||0)+'). 💗');
+   if(typeof window.mobOpenGroupRoom==='function')window.mobOpenGroupRoom(result.event);else window.__mobPendingGroupEvent=result.event;
+  }catch(error){status(error.message,true)}
+  finally{buttons.forEach(button=>button.disabled=false)}
  }
  function renderFriends(){
   const onlineCount=online.length, badge=$('#mobFriendOnlineBadge'),count=$('#mobOnlineCount');
@@ -693,21 +705,34 @@ function socialApiLayer(){
   if(heartbeatBusy||document.visibilityState==='hidden')return;
   heartbeatBusy=true;
   try{await api('heartbeat')}
-  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ تعذر الاتصال بالأصدقاء';console.warn('Social heartbeat:',error.message)}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ الاتصال غير متاح مؤقتًا';console.warn('Social heartbeat:',error.message)}
   finally{heartbeatBusy=false}
  }
  async function pollSnapshot(){
   if(pollBusy||document.visibilityState==='hidden')return;
   pollBusy=true;
   try{const result=await api('snapshot');renderSnapshot(result)}
-  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ '+error.message;console.warn('Social poll:',error.message)}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ تعذر تحديث العدد';console.warn('Social poll:',error.message)}
   finally{pollBusy=false}
  }
  function mountSocialBar(){
-  if(!$('#mobCommunityBar')){const bar=document.createElement('div');bar.id='mobCommunityBar';bar.innerHTML='<span class="mob-pill" id="mobOnlineCount">🟢 جاري الاتصال بالأصدقاء…</span>';const header=$('.topbar')||$('header');if(header)header.insertAdjacentElement('afterend',bar)}
-  if(!$('#mobOnlineCount'))$('#mobCommunityBar')?.insertAdjacentHTML('afterbegin','<span class="mob-pill" id="mobOnlineCount">🟢 جاري الاتصال بالأصدقاء…</span>');
-  const dock=$('#mobChallengeDock');if(dock)dock.onclick=()=>window.navigate('friends');
+  if(!$('#mobCommunityBar')){const bar=document.createElement('div');bar.id='mobCommunityBar';bar.innerHTML='<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>';const header=$('.topbar')||$('header');if(header)header.insertAdjacentElement('afterend',bar)}
+  if(!$('#mobOnlineCount'))$('#mobCommunityBar')?.insertAdjacentHTML('afterbegin','<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>');
+  const bar=$('#mobCommunityBar');
+  const quick=[['friends','💗 الأصدقاء'],['group','🏆 التحدي الجماعي'],['study','📚 ذاكروا سوا']];
+  quick.forEach(([view,label])=>{
+   if(!bar.querySelector('[data-mob-quick-view="'+view+'"]')){
+    const button=document.createElement('button');button.type='button';button.className='mob-quick-link';button.dataset.mobQuickView=view;button.textContent=label;
+    button.setAttribute('aria-label',label);button.addEventListener('click',()=>window.navigate?.(view));bar.append(button);
+   }
+  });
+  $('#mobChallengeDock')?.remove();
   $('#mobRoom')?.setAttribute('hidden','hidden');
+  if(!$('#mobQuickNavStyle')){
+   const style=document.createElement('style');style.id='mobQuickNavStyle';
+   style.textContent='#mobCommunityBar{position:sticky;top:72px;z-index:8;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 14px;margin:0;background:#fff9fbf2;border-bottom:1px solid #f1dce6;backdrop-filter:blur(12px)}#mobCommunityBar .mob-quick-link{border:1px solid #f0d9e6;background:linear-gradient(120deg,#fff,#fff1f7);color:#a34d78;border-radius:13px;padding:8px 12px;min-height:40px;font:700 12px Cairo,system-ui,sans-serif;white-space:nowrap;cursor:pointer}#mobCommunityBar .mob-quick-link:active{transform:scale(.98)}.mob-friend-group-actions{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.mob-friend-group-actions button{min-height:44px;flex:1 1 190px}@media(max-width:850px){#mobCommunityBar{top:64px;padding:7px 10px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#mobCommunityBar::-webkit-scrollbar{display:none}#mobCommunityBar .mob-quick-link{font-size:11px;padding:8px 10px;flex:0 0 auto}}';
+   document.head.append(style);
+  }
  }
  window.__mobSetDisplayName=nextName=>{
   name=String(nextName||'').trim().slice(0,28)||('مذاكر '+uid.slice(-3));
