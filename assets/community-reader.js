@@ -481,13 +481,11 @@ function socialApiLayer(){
   const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
   ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart','friendJoinRoom'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
   const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
-  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفوا الأكواد مرة واحدة، وبعد القبول تقدري تعملي تحديًا أو جلسة مذاكرة تضم كل أصدقائك المقبولين، من غير حد أقصى للأعضاء.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><div class="mob-friend-group-actions"><button id="mobCreateFriendsChallenge" class="mob-action primary">🏆 تحدي أصدقائي</button><button id="mobCreateFriendsStudy" class="mob-action">📚 مذاكرة مع أصدقائي</button></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
+  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفوا الأكواد مرة واحدة، وبعد القبول تقدري تعملي تحديًا أو جلسة مذاكرة تضم كل أصدقائك المقبولين، من غير حد أقصى للأعضاء.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
   const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
   $('#mobMyFriendCode').value=uid;
   $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);status('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
   $('#mobAddFriendByCode').onclick=addFriendByCode;
-  $('#mobCreateFriendsChallenge').onclick=()=>createFriendsRoom('friend-group-create');
-  $('#mobCreateFriendsStudy').onclick=()=>createFriendsRoom('friend-study-create');
   $('#mobFriendCodesList').addEventListener('click',event=>{
    const challenge=event.target.closest('[data-code-challenge]');
    if(challenge){sendChallenge(challenge.dataset.codeChallenge);return}
@@ -656,7 +654,7 @@ function socialApiLayer(){
   }).join('');
   let feedback='';
   if(state.bothAnswered){
-   feedback='<div class="mob-challenge-progress" style="background:#eff8f0;color:#34734d"><b>الإجابة الصحيحة:</b> '+esc(options[Number(q[3])]||'')+'<p>'+esc(q[4]||'راجعي شرح المحاضرة لتثبيت المعلومة.')+'</p></div>';
+   feedback='<div class="mob-challenge-progress" style="background:#eff8f0;color:#34734d"><b>الإجابة الصحيحة:</b> '+esc(options[Number(q[3])]||'')+'<p>'+esc(q[4]||'راجعي شرح المحاضرة لتثبيت المعلومة.')+'</p><small><b>المصدر:</b> '+esc(q[5]||'مراجع المنهج')+'</small>'+(q[6]?'<p><b>الدليل:</b> '+esc(q[6])+'</p>':'')+'</div>';
   }else if(mine){feedback='<p class="mob-challenge-progress">إجابتك اتسجلت. مستنيين '+esc(opponentName)+' يجاوب؛ تقدري تستني من غير ما تعيدي الإجابة.</p>'}
   else{feedback='<p>اختاري إجابتك في أي وقت. إجابتك مستقلة عن إجابة صديقتك.</p>'}
   const nextText=state.nextMine?'إجابتك اتسجلت — مستنيين صديقتك':state.nextTheirs?'صديقتك جاهزة — اضغطي التالي':'السؤال التالي بعد إجابة الطرفين';
