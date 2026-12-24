@@ -440,16 +440,6 @@ export default async function handler(req, res) {
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, points: next.points, earned: 5 });
     }
-    if (action === 'group-score') {
-      const id = assertId(body.id);
-      const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
-      const points = Math.max(0, Math.min(1000, Number(body.points) || 0));
-      const answered = Math.max(0, Math.min(Number(event.questionCount), Number(body.answered) || 0));
-      const correct = Math.max(0, Math.min(answered, Number(body.correct) || 0));
-      await writeVersioned(PREFIX + '/group-challenges/' + id + '/scores/' + uid, { uid, name: user.name, points, answered, correct, updatedAt: now }, 1);
-      return res.status(200).json({ ok: true });
-    }
     if (action === 'challenge-state') {
       const id = assertId(body.id);
       return res.status(200).json({ ok: true, state: await challengeState(id, uid) });
