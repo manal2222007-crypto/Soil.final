@@ -96,6 +96,12 @@ async function addGroupMember(id, memberUid, memberName) {
   await writeVersioned(PREFIX + '/group-challenges/' + id + '/members/' + memberUid,
     { uid: memberUid, name: cleanName(memberName), joinedAt: Date.now() }, 1);
 }
+async function acceptedFriendUids(memberUid) {
+  const rows = await latestRecords(PREFIX + '/friend-requests/');
+  return new Set(rows.map(row => row.value).filter(item =>
+    item.status === 'accepted' && (item.from === memberUid || item.to === memberUid)
+  ).map(item => item.from === memberUid ? item.to : item.from).filter(value => validUid(value) && value !== memberUid));
+}
 async function writeVersioned(base, value, keep) {
   if (!TOKEN) throw new Error('The Blob store is not connected to this project.');
   if (!SECRET) throw new Error('Social encryption is not configured.');
@@ -297,7 +303,7 @@ export default async function handler(req, res) {
         title: cleanName(body.title || (isChallenge ? 'تحدي الأصدقاء' : 'مذاكرة مع الأصدقاء')),
         host: uid, hostName: user.name, status: 'open', duration, questionCount: 30,
         startsAt: now, endsAt: now + duration * 60_000, participants: [uid], invited,
-        private: true, createdAt: now
+        private: true, friendOnly: isChallenge || target === 'all', createdAt: now
       };
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
       await addGroupMember(id, uid, user.name);
@@ -306,10 +312,12 @@ export default async function handler(req, res) {
     if (action === 'group-list') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
       const candidates = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt);
+      const friends = await acceptedFriendUids(uid);
       const groups = [];
       for (const value of candidates) {
         const participants = await groupMemberUids(value.id, value);
-        if (value.private !== true || participants.includes(uid) || (value.invited || []).includes(uid)) {
+        const friendAccess = value.friendOnly === true && friends.has(value.host);
+        if (value.private !== true || participants.includes(uid) || (value.invited || []).includes(uid) || friendAccess) {
           groups.push({ ...value, participants, participantCount: participants.length });
         }
       }
@@ -318,14 +326,16 @@ export default async function handler(req, res) {
     if (action === 'group-inbox') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
       const candidates = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && Number(value.endsAt) > now);
+      const friends = await acceptedFriendUids(uid);
       const groups = [];
       for (const value of candidates) {
         const participants = await groupMemberUids(value.id, value);
-        if (participants.includes(uid) || (value.invited || []).includes(uid)) groups.push({ ...value, participants });
+        const friendAccess = value.friendOnly === true && friends.has(value.host);
+        if (participants.includes(uid) || (value.invited || []).includes(uid) || friendAccess) groups.push({ ...value, participants });
       }
       const notifications = [];
       for (const group of groups) {
-        if ((group.invited || []).includes(uid) && !(group.participants || []).includes(uid)) {
+        if (((group.invited || []).includes(uid) || (group.friendOnly === true && friends.has(group.host))) && !(group.participants || []).includes(uid)) {
           notifications.push({ id: 'invite-' + group.id, kind: 'invite', groupId: group.id, groupTitle: group.title, authorName: group.hostName || 'صديقة', createdAt: group.createdAt || now });
         }
         if (!(group.participants || []).includes(uid)) continue;
@@ -347,7 +357,9 @@ export default async function handler(req, res) {
       const id = assertId(body.id);
       const base = PREFIX + '/group-challenges/' + id + '/meta';
       const event = await latestRecord(base);
-      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now || (event.private === true && !(event.invited || []).includes(uid) && !(await isGroupMember(id, event, uid)))) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو الدعوة مش موجهة لحسابك.' });
+      const friends = event?.friendOnly === true ? await acceptedFriendUids(uid) : new Set();
+      const friendAccess = event?.friendOnly === true && friends.has(event.host);
+      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now || (event.private === true && !(event.invited || []).includes(uid) && !(await isGroupMember(id, event, uid)) && !friendAccess)) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو الدعوة مش موجهة لحسابك.' });
       await addGroupMember(id, uid, user.name);
       const participants = await groupMemberUids(id, event);
       return res.status(200).json({ ok: true, event: { ...event, participants, participantCount: participants.length } });
