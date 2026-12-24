@@ -630,7 +630,7 @@ function socialApiLayer(){
    return;
   }
   if(!q){panel.innerHTML='<div class="mob-challenge-card"><p>مش لاقية أسئلة كفاية للتحدي. راجعي بنك الأسئلة.</p><button id="mobDuelApiClose" class="mob-action">إغلاق</button></div>';return}
-  const options=q[2]||[],mine=state.mine;
+  const options=q[2]||[],mine=state.mine,time=state.timeRemaining,progress=Math.round((state.currentIndex/10)*100),timerLabel=time===null?'':String(Math.floor(time/60)).padStart(2,'0')+':'+String(time%60).padStart(2,'0');
   const optionHtml=options.map((option,index)=>{
    const selected=mine&&Number(mine.selected)===index;
    const style=state.bothAnswered&&index===Number(q[3])?'background:#e7f7eb;border-color:#70b887':selected?'background:#fff0f6;border-color:#e77cac':'';
@@ -642,7 +642,7 @@ function socialApiLayer(){
   }else if(mine){feedback='<p class="mob-challenge-progress">إجابتك اتسجلت. مستنيين '+esc(opponentName)+' يجاوب؛ تقدري تستني من غير ما تعيدي الإجابة.</p>'}
   else{feedback='<p>اختاري إجابتك في أي وقت. إجابتك مستقلة عن إجابة صديقتك.</p>'}
   const nextText=state.nextMine?'إجابتك اتسجلت — مستنيين صديقتك':state.nextTheirs?'صديقتك جاهزة — اضغطي التالي':'السؤال التالي بعد إجابة الطرفين';
-  panel.innerHTML='<div class="mob-challenge-card" style="max-width:720px;margin:18px auto"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><button id="mobDuelApiClose" class="mob-action">خروج</button><b>🏆 تحدي المبصمجتية</b><span class="mob-pill">من غير غرفة</span></div><h3>'+esc(name)+' ضد '+esc(opponentName)+'</h3><div class="mob-challenge-progress">نقاطك '+state.myScore+' — نقاط صديقتك '+state.otherScore+'</div><small>السؤال '+(state.currentIndex+1)+' من 10</small><h2 style="font-size:18px;line-height:1.8">'+esc(q[1])+'</h2>'+optionHtml+feedback+'<button id="mobDuelApiNext" class="mob-action primary" '+(!state.bothAnswered||state.nextMine?'disabled':'')+'>'+nextText+'</button></div>';
+  panel.innerHTML='<div class="mob-challenge-card" style="max-width:720px;margin:18px auto"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><button id="mobDuelApiClose" class="mob-action">خروج</button><b>🏆 تحدي المبصمجتية</b><span class="mob-pill">من غير غرفة</span></div><h3>'+esc(name)+' ضد '+esc(opponentName)+'</h3><div class="mob-challenge-progress">نقاطك '+state.myScore+' — نقاط صديقتك '+state.otherScore+'</div>'+(time===null?'':'<div class="mob-challenge-progress">⏱️ الوقت المتبقي: <b>'+timerLabel+'</b></div>')+'<div style="height:8px;background:#f5e6ee;border-radius:20px;overflow:hidden;margin:10px 0"><div style="height:100%;width:'+progress+'%;background:linear-gradient(90deg,#ed78a8,#a99be0)"></div></div><small>السؤال '+(state.currentIndex+1)+' من 10</small><h2 style="font-size:18px;line-height:1.8">'+esc(q[1])+'</h2>'+optionHtml+feedback+'<button id="mobDuelApiNext" class="mob-action primary" '+(!state.bothAnswered||state.nextMine?'disabled':'')+'>'+nextText+'</button></div>';
  }
  async function refreshChallenge(){
   if(!activeChallenge||duelRefreshBusy)return;
