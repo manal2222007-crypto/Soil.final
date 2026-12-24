@@ -689,6 +689,6 @@ function socialApiLayer(){
  window.addEventListener('pagehide',()=>{clearInterval(heartbeatTimer);clearInterval(pollTimer);if(challengeTimer)clearInterval(challengeTimer)});
 }
 
-function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();socialApiLayer();platformFixes();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
+function boot(){controls();setupReader();window.mobOpenPdf=openPdf;quizDecor();socialApiLayer();platformFixes();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,350));else setTimeout(boot,350);
 })();
