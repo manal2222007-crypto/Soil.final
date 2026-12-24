@@ -222,6 +222,48 @@ export default async function handler(req, res) {
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, event: next });
     }
+    if (action === 'group-create') {
+      const title = cleanName(body.title || 'تحدي جماعي');
+      const duration = Math.max(5, Math.min(60, Number(body.duration) || 15));
+      const questionCount = Math.max(5, Math.min(30, Number(body.questionCount) || 10));
+      const id = 'g-' + crypto.randomUUID();
+      const event = { id, type: 'group-challenge', title, host: uid, hostName: user.name, status: 'open', duration, questionCount, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], createdAt: now };
+      await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
+      return res.status(200).json({ ok: true, event });
+    }
+    if (action === 'group-list') {
+      const rows = await latestRecords(PREFIX + '/group-challenges/');
+      const groups = rows.map(row => row.value).filter(value => value && value.type === 'group-challenge' && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
+      return res.status(200).json({ ok: true, groups });
+    }
+    if (action === 'group-join') {
+      const id = assertId(body.id);
+      const base = PREFIX + '/group-challenges/' + id + '/meta';
+      const event = await latestRecord(base);
+      if (!event || event.type !== 'group-challenge' || event.status !== 'open' || Number(event.endsAt) <= now) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو لم يعد متاحًا.' });
+      const participants = [...new Set([...(event.participants || []), uid])].slice(0,100);
+      const next = { ...event, participants, updatedAt: now };
+      await writeVersioned(base, next, 1);
+      return res.status(200).json({ ok: true, event: next });
+    }
+    if (action === 'group-state') {
+      const id = assertId(body.id);
+      const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || event.type !== 'group-challenge' || !(event.participants || []).includes(uid)) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
+      const rows = await latestRecords(PREFIX + '/group-challenges/' + id + '/scores/');
+      const scores = rows.map(row => row.value).filter(Boolean).sort((a,b)=>(b.points||0)-(a.points||0));
+      return res.status(200).json({ ok: true, event, scores, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
+    }
+    if (action === 'group-score') {
+      const id = assertId(body.id);
+      const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || event.type !== 'group-challenge' || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
+      const points = Math.max(0, Math.min(1000, Number(body.points) || 0));
+      const answered = Math.max(0, Math.min(Number(event.questionCount), Number(body.answered) || 0));
+      const correct = Math.max(0, Math.min(answered, Number(body.correct) || 0));
+      await writeVersioned(PREFIX + '/group-challenges/' + id + '/scores/' + uid, { uid, name: user.name, points, answered, correct, updatedAt: now }, 1);
+      return res.status(200).json({ ok: true });
+    }
     if (action === 'challenge-state') {
       const id = assertId(body.id);
       return res.status(200).json({ ok: true, state: await challengeState(id, uid) });
