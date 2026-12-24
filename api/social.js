@@ -333,7 +333,7 @@ export default async function handler(req, res) {
     if (action === 'group-score') {
       const id = assertId(body.id);
       const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || event.type !== 'group-challenge' || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
       const points = Math.max(0, Math.min(1000, Number(body.points) || 0));
       const answered = Math.max(0, Math.min(Number(event.questionCount), Number(body.answered) || 0));
       const correct = Math.max(0, Math.min(answered, Number(body.correct) || 0));
