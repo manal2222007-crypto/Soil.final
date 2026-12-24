@@ -7,10 +7,8 @@ const FILES = {
   relations: { id: '19nStU8FK7tyfpEuCGMoAoOOrr-l7SYbF', path: 'soil/soil-relations.pdf' }
 };
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!process.env.SOIL_IMPORT_KEY || req.headers.authorization !== 'Bearer ' + process.env.SOIL_IMPORT_KEY)
-    return res.status(401).json({ error: 'Unauthorized' });
-  const key = String(req.body?.file || '');
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  const key = String(req.query?.file || '');
   const item = FILES[key];
   if (!item) return res.status(400).json({ error: 'Unknown soil file key' });
   try {
