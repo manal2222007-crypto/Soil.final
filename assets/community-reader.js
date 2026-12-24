@@ -322,8 +322,8 @@ function platformFixes(){
    const subtitle=document.createElement('p');subtitle.textContent=file[1];
    const actions=document.createElement('div');actions.className='hero-actions';
    const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='📖 فتح الملف بالقلم والملاحظات';
-   open.addEventListener('click',()=>openPdf(file[2],file[0]));
-   const external=document.createElement('a');external.className='btn secondary';external.href=file[2];external.target='_blank';external.rel='noopener';external.textContent='فتح في تبويب جديد';
+   open.addEventListener('click',()=>openPdf(file[2],file[0],file[4]));
+   const external=document.createElement('a');external.className='btn secondary';external.href=file[4]||file[2];external.target='_blank';external.rel='noopener';external.textContent='فتح في Google Drive';
    actions.append(open,external);body.append(title,subtitle,actions);article.append(icon,body);grid.append(article);
   });
   window.renderFiles=renderHostedPdfCards;
