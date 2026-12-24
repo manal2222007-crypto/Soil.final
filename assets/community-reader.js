@@ -47,25 +47,177 @@ function quizDecor(){let area=$('#quizArea');if(area&&!area.dataset.mobDecor){ar
 }
 async function collab(){
  try{
- let [ym,wm]=await Promise.all([import('https://esm.sh/yjs@13.6.27'),import('https://esm.sh/y-webrtc@10.3.0?bundle')]),Y=ym.default||ym,Provider=wm.WebrtcProvider||wm.default.WebrtcProvider;
- let uid=localStorage.getItem('mob_uid')||Math.random().toString(36).slice(2,10);localStorage.setItem('mob_uid',uid);let name=localStorage.getItem('mob_name')||'مذاكر '+uid.slice(-3);localStorage.setItem('mob_name',name);window.__mobSetDisplayName=n=>{name=n;provider.awareness.setLocalStateField('profile',{uid,name,active:true})};
- let doc=new Y.Doc(),provider=new Provider('mobasmagtya-open-lobby-v1',doc,{signaling:['wss://signaling.yjs.dev','wss://y-webrtc-signaling-eu.herokuapp.com']}),events=doc.getMap('events'),seen=new Set();
- provider.awareness.setLocalStateField('profile',{uid,name,active:true});
- function peers(){return [...provider.awareness.getStates().values()].map(s=>s.profile).filter(p=>p&&p.active)}
- function count(){let e=$('#mobOnlineCount');if(e)e.textContent='🟢 '+peers().length+' مذاكرين متصلين الآن'}
- provider.awareness.on('change',count);count();
- function invite(item){let m=document.createElement('div');m.style.cssText='position:fixed;z-index:100002;inset:0;background:#24132299;display:grid;place-items:center;padding:20px';m.innerHTML='<div style="background:white;color:#584354;padding:22px;border-radius:22px;max-width:360px;text-align:center"><div style="font-size:40px">🏆🐱</div><h3>'+esc(item.fromName)+' بتتحداكي في المذاكرة!</h3><p>تقبلي تحدي الأسئلة؟</p><button id="mobAccept" class="mob-action primary">أقبل التحدي 💪</button><button id="mobDecline" class="mob-action">مش دلوقتي</button></div>';document.body.append(m);$('#mobAccept').onclick=()=>{events.set(item.id,Object.assign({},item,{status:'accepted',targetName:name}));m.remove();duel(item.room,item.fromName)};$('#mobDecline').onclick=()=>{events.set(item.id,Object.assign({},item,{status:'declined'}));m.remove()}}
- const acceptedSeen=new Set();events.observe(ev=>{for(let [k] of ev.changes.keys){let x=events.get(k);if(!x)continue;if(x.target===uid&&x.type==='challenge'&&x.status==='pending'&&!seen.has(k)){seen.add(k);invite(x)}if(x.from===uid&&x.status==='accepted'&&!acceptedSeen.has(k)){acceptedSeen.add(k);duel(x.room,x.targetName||'صديقتك')}}});
- $('#mobChallenge')?.addEventListener('click',()=>{let p=peers().filter(x=>x.uid!==uid);if(!p.length){react('bad','مفيش حد متصل في الردهة دلوقتي!');return}let target=p[Math.floor(Math.random()*p.length)],room=Math.random().toString(36).slice(2,9),id='e'+Date.now()+uid;events.set(id,{id,type:'challenge',target:target.uid,from:uid,fromName:name,room,status:'pending'});react('good','بعتنا التحدي لـ'+target.name+'!')});
- let roomDoc=null,roomProvider=null,roomMap=null,timer=null;
- function joinRoom(code,type){if(roomProvider)roomProvider.destroy();roomDoc=new Y.Doc();roomProvider=new Provider('mobasmagtya-'+type+'-'+code,roomDoc,{signaling:['wss://signaling.yjs.dev','wss://y-webrtc-signaling-eu.herokuapp.com']});roomProvider.awareness.setLocalStateField('profile',{uid,name});roomMap=roomDoc.getMap('room');return roomMap}
- function duel(code,other){let map=joinRoom(code,'duel');if(!map.get('idx'))map.set('idx',0);let players=Object.assign({},map.get('players')||{});players[uid]=name;map.set('players',players);function draw(){let qs=typeof MCQS!=='undefined'?MCQS:[],idx=map.get('idx')||0,q=qs[idx%Math.max(1,qs.length)],answers=map.get('answers')||{},scores=map.get('scores')||{},names=map.get('players')||{};let p=$('#mobDuel');if(!p){p=document.createElement('div');p.id='mobDuel';p.style.cssText='position:fixed;inset:0;z-index:99995;background:#fff7fb;overflow:auto;padding:18px';document.body.append(p)}if(idx>=10){let a=scores[uid]||0,others=Object.entries(scores).filter(x=>x[0]!==uid),b=others.reduce((n,x)=>n+x[1],0),stats=JSON.parse(localStorage.getItem('mob_duel_progress')||'{\"wins\":0,\"played\":0}');if(!localStorage.getItem('mob_duel_recorded_'+code)){stats.played++;if(a>b)stats.wins++;localStorage.setItem('mob_duel_progress',JSON.stringify(stats));localStorage.setItem('mob_duel_recorded_'+code,'1')}let result=a===b?'تعادل جامد! 🤝':a>b?'كسبتي التحدي يا بطلة! 🏆':'المنافس كسب الجولة.. نعيدها؟ 💪';p.innerHTML='<div style="max-width:650px;margin:40px auto;background:white;padding:25px;border-radius:24px;text-align:center"><div style="font-size:55px">🏆🐱</div><h2>'+result+'</h2><h3>'+esc(name)+' '+a+' — '+esc(other)+' '+b+'</h3><button id="mobDuelExit" class="mob-action">إغلاق</button></div>';$('#mobDuelExit').onclick=()=>p.remove();return}let otherScore=Object.entries(scores).filter(x=>x[0]!==uid).reduce((n,x)=>n+x[1],0),already=answers[uid]!==undefined;p.innerHTML='<div style="max-width:700px;margin:auto"><button id="mobDuelExit" class="mob-action">خروج</button><h2>🏆 تحدي المبصمجتية</h2><p>'+esc(name)+' ضد '+esc(other)+'</p><h3>النقاط: '+(scores[uid]||0)+' — '+otherScore+'</h3><p>السؤال '+(idx+1)+' من 10</p><h3>'+esc(q?.[1]||'السؤال')+'</h3>'+(q?.[2]||[]).map((x,i)=>'<button class="mob-action" data-da="'+i+'" '+(already?'disabled':'')+' style="display:block;width:100%;margin:7px 0;text-align:right">'+esc(x)+'</button>').join('')+'<p id="mobDuelWait">'+(already?'إجابتك اتسجلت؛ مستنيين المنافس.':'اختاري إجابتك وانتظري المنافس.')+'</p><button id="mobDuelNext" class="mob-action primary">التالي</button></div>';$('#mobDuelExit').onclick=()=>p.remove();p.querySelectorAll('[data-da]').forEach(btn=>btn.onclick=()=>{if((map.get('answers')||{})[uid]!==undefined)return;let ans=Object.assign({},map.get('answers')||{});ans[uid]=+btn.dataset.da;map.set('answers',ans);let sc=Object.assign({},map.get('scores')||{});if(+btn.dataset.da===q[3])sc[uid]=(sc[uid]||0)+1;map.set('scores',sc);p.querySelectorAll('[data-da]').forEach(x=>x.disabled=true);$('#mobDuelWait').textContent='إجابتك اتسجلت؛ مستنيين المنافس.'});$('#mobDuelNext').onclick=()=>{let ans=map.get('answers')||{};if(Object.keys(ans).length<2){$('#mobDuelWait').textContent='لازم الطرفين يجاوبوا الأول.';return}map.set('idx',idx+1);map.set('answers',{})}}map.observe(draw);draw()}
- window.__mobChallengeAction=(mode,code)=>{if(mode==='create'||mode==='join'){duel(code,'مستنية منافستك');return true}let p=peers().filter(x=>x.uid!==uid);if(!p.length)return false;let target=p[Math.floor(Math.random()*p.length)],room=Math.random().toString(36).slice(2,9),id='e'+Date.now()+uid;events.set(id,{id,type:'challenge',target:target.uid,from:uid,fromName:name,room,status:'pending'});react('good','بعتنا التحدي لـ '+target.name+' 🐾');return true};
-
- $('#mobRoom')?.addEventListener('click',()=>{let code=prompt('اكتبي كود غرفة صديقتك أو اتركيه فارغًا لإنشاء غرفة:',window.__mobPendingRoom||'');window.__mobPendingRoom='';if(code===null)return;code=code.trim()||Math.random().toString(36).slice(2,8).toUpperCase();let map=joinRoom(code,'timer');if(!map.get('timer'))map.set('timer',{remaining:1500,running:false,endAt:0});let p=document.createElement('div');p.id='mobSharedTimer';p.style.cssText='position:fixed;inset:0;z-index:99994;background:#fff7fb;padding:20px;overflow:auto';p.innerHTML='<div style="max-width:480px;margin:25px auto;background:white;padding:22px;border-radius:22px;text-align:center"><button id="mobTimerExit" class="mob-action">إغلاق</button><h2>⏱️ مؤقت جماعي</h2><p>كود الغرفة: <b>'+code+'</b></p><button id="mobCopyRoom" class="mob-action">نسخ رابط الغرفة</button><h1 id="mobSharedClock" style="font-size:56px;color:#d85f98">25:00</h1><button id="mobSharedStart" class="mob-action primary">ابدئي / إيقاف</button><button id="mobSharedReset" class="mob-action">إعادة 25 دقيقة</button></div>';document.body.append(p);$('#mobTimerExit').onclick=()=>p.remove();$('#mobCopyRoom').onclick=()=>navigator.clipboard?.writeText(location.origin+location.pathname+'?studyroom='+code);$('#mobSharedStart').onclick=()=>{let t=map.get('timer')||{},left=t.running?Math.max(0,Math.ceil((t.endAt-Date.now())/1000)):(t.remaining||1500);map.set('timer',{running:!t.running,remaining:left,endAt:!t.running?Date.now()+left*1000:0})};$('#mobSharedReset').onclick=()=>map.set('timer',{remaining:1500,running:false,endAt:0});if(timer)clearInterval(timer);timer=setInterval(()=>{let t=map.get('timer')||{},n=t.running?Math.max(0,Math.ceil((t.endAt-Date.now())/1000)):(t.remaining||1500);$('#mobSharedClock')&&($('#mobSharedClock').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'));if(t.running&&n===0)map.set('timer',{remaining:0,running:false,endAt:0})},500)});
- let q=new URLSearchParams(location.search).get('studyroom');if(q){setTimeout(()=>duel(q,'صاحبة الغرفة'),1500)}
- }catch(e){let x=$('#mobOnlineCount');if(x)x.textContent='🌐 غرف المذاكرة تحتاج اتصالًا مباشرًا';console.warn(e)}
+  let ym,wm;
+  try{[ym,wm]=await Promise.all([import('https://esm.sh/yjs@13.6.27'),import('https://esm.sh/y-webrtc@10.3.0?bundle')])}
+  catch(loadError){throw new Error('تعذر تحميل الاتصال المباشر. افتحي المنصة مع اتصال إنترنت ثم أعيدي المحاولة.')}
+  const Y=ym.default||ym,Provider=wm.WebrtcProvider||wm.default.WebrtcProvider;
+  let uid=localStorage.getItem('mob_uid')||('u'+Math.random().toString(36).slice(2,11));
+  localStorage.setItem('mob_uid',uid);
+  let name=localStorage.getItem('mob_name')||'مذاكر '+uid.slice(-3);
+  localStorage.setItem('mob_name',name);
+  const doc=new Y.Doc();
+  const provider=new Provider('mobasmagtya-open-lobby-v2',doc,{signaling:['wss://signaling.yjs.dev']});
+  const events=doc.getMap('events'),leaderboard=doc.getMap('leaderboard');
+  const seen=new Set(),acceptedSeen=new Set();
+  function peers(){
+   const now=Date.now(),all=[...provider.awareness.getStates().values()].map(x=>x.profile).filter(p=>p&&p.uid&&p.active!==false);
+   return [...new Map(all.map(p=>[p.uid,p])).values()];
+  }
+  function count(){
+   const n=peers().length,e=$('#mobOnlineCount');
+   if(e)e.textContent='🟢 '+n+' مذاكرين متصلين الآن';
+   const c=$('#mobChallengeOnline');if(c)c.textContent=n>1?'متصل الآن '+(n-1)+' غيرك — تقدري تتحدي حد منهم.':'أنتِ متصلة الآن. مستنيين مذاكرين تانيين يدخلوا.';
+  }
+  function setProfile(){
+   provider.awareness.setLocalStateField('profile',{uid,name,active:!document.hidden,lastSeen:Date.now()});
+  }
+  setProfile();provider.awareness.on('change',count);
+  document.addEventListener('visibilitychange',()=>{setProfile();count()});
+  const heartbeat=setInterval(()=>{setProfile();count()},12000);
+  window.__mobSetDisplayName=n=>{
+   name=String(n||'').trim().slice(0,24)||('مذاكر '+uid.slice(-3));
+   localStorage.setItem('mob_name',name);setProfile();
+   if(roomPlayers&&roomPlayers.has(uid))roomPlayers.set(uid,name);
+   react('good','أهلاً يا '+name+' 🐾');
+  };
+  function renderLeaderboard(){
+   let box=$('#mobLeaderboard');
+   if(!box){
+    box=document.createElement('section');box.id='mobLeaderboard';
+    box.style.cssText='position:fixed;z-index:100006;right:12px;bottom:76px;width:min(330px,calc(100vw - 24px));max-height:48vh;overflow:auto;background:#fff;border:1px solid #f0d8e5;border-radius:18px;box-shadow:0 12px 35px #65405a25;padding:13px;display:none;color:#65475a';
+    document.body.append(box);
+   }
+   const rows=[...leaderboard.entries()].map(([id,v])=>({id,...v})).sort((a,b)=>(b.points||0)-(a.points||0)||(b.wins||0)-(a.wins||0)).slice(0,20);
+   box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>🏆 المتصدرون</b><button id="mobLeaderboardClose" class="mob-action">إغلاق</button></div>'+
+    (rows.length?rows.map((r,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #f5e8ef"><span>'+(['🥇','🥈','🥉'][i]||((i+1)+'.'))+' '+esc(r.name||'مذاكر')+'</span><b>'+Number(r.points||0)+' نقطة • '+Number(r.wins||0)+' فوز</b></div>').join(''):'<p>لسه مفيش نتائج. ابدئي أول تحدي! 🐱');
+   $('#mobLeaderboardClose').onclick=()=>box.style.display='none';
+  }
+  leaderboard.observe(renderLeaderboard);renderLeaderboard();
+  if(!$('#mobLeaderboardOpen')){
+   const bar=$('#mobCommunityBar');
+   if(bar){const b=document.createElement('button');b.id='mobLeaderboardOpen';b.className='mob-action';b.textContent='🏆 المتصدرون';b.onclick=()=>{renderLeaderboard();$('#mobLeaderboard').style.display='block'};bar.append(b)}
+  }
+  function invite(item){
+   let m=document.createElement('div');m.style.cssText='position:fixed;z-index:100002;inset:0;background:#24132299;display:grid;place-items:center;padding:20px';
+   m.innerHTML='<div style="background:white;color:#584354;padding:22px;border-radius:22px;max-width:360px;text-align:center"><div style="font-size:40px">🏆🐱</div><h3>'+esc(item.fromName)+' بتتحداكي في المذاكرة!</h3><p>تقبلي تحدي الأسئلة؟</p><button id="mobAccept" class="mob-action primary">أقبل التحدي 💪</button><button id="mobDecline" class="mob-action">مش دلوقتي</button></div>';
+   document.body.append(m);
+   $('#mobAccept').onclick=()=>{events.set(item.id,Object.assign({},item,{status:'accepted',targetName:name,acceptedAt:Date.now()}));m.remove();duel(item.room,item.fromName)};
+   $('#mobDecline').onclick=()=>{events.set(item.id,Object.assign({},item,{status:'declined'}));m.remove()};
+  }
+  events.observe(ev=>{
+   for(const [k] of ev.changes.keys){
+    const x=events.get(k);if(!x)continue;
+    if(x.target===uid&&x.type==='challenge'&&x.status==='pending'&&!seen.has(k)){seen.add(k);invite(x)}
+    if(x.from===uid&&x.status==='accepted'&&!acceptedSeen.has(k)){acceptedSeen.add(k);duel(x.room,x.targetName||'صديقتك')}
+   }
+  });
+  let roomDoc=null,roomProvider=null,roomMap=null,roomPlayers=null,roomScores=null,roomAnswers=null,roomNext=null,roomTimer=null,activeRoomCode=null;
+  function joinRoom(code,type){
+   if(roomTimer){clearInterval(roomTimer);roomTimer=null}
+   if(roomProvider){roomProvider.awareness.setLocalState(null);roomProvider.destroy()}
+   roomDoc=new Y.Doc();
+   roomProvider=new Provider('mobasmagtya-'+type+'-'+code,roomDoc,{signaling:['wss://signaling.yjs.dev']});
+   roomProvider.awareness.setLocalStateField('profile',{uid,name,active:true});
+   roomMap=roomDoc.getMap('roomMeta');roomPlayers=roomDoc.getMap('players');roomScores=roomDoc.getMap('scores');
+   roomAnswers=roomDoc.getMap('answers');roomNext=roomDoc.getMap('nextVotes');
+   activeRoomCode=code;
+   roomPlayers.set(uid,name);
+   return roomMap;
+  }
+  function questionList(code){
+   const qs=typeof MCQS!=='undefined'?MCQS:[];
+   let seed=0;for(let i=0;i<code.length;i++)seed=(seed*31+code.charCodeAt(i))>>>0;
+   let a=qs.map((q,i)=>i);
+   for(let i=a.length-1;i>0;i--){seed=(seed*1664525+1013904223)>>>0;const k=seed%(i+1);[a[i],a[k]]=[a[k],a[i]]}
+   return a.slice(0,Math.min(10,a.length)).map(i=>qs[i]).filter(q=>q&&Array.isArray(q[2])&&q[2].length);
+  }
+  function duel(code,other){
+   code=String(code||'').trim().toUpperCase();if(!code)return;
+   joinRoom(code,'duel');
+   const qs=questionList(code);
+   function draw(){
+    const p=$('#mobDuel')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'mobDuel'}));
+    p.style.cssText='position:fixed;inset:0;z-index:99995;background:#fff7fb;overflow:auto;padding:18px;color:#594555';
+    const people=[...roomPlayers.entries()],names=people.map(x=>x[1]),opponents=people.filter(x=>x[0]!==uid);
+    const idx=Number(roomMap.get('idx')||0),score=Number(roomScores.get(uid)||0),otherScore=opponents.reduce((n,x)=>n+Number(roomScores.get(x[0])||0),0);
+    const opp=opponents[0],q=qs[idx],answerKey=idx+':'+uid,otherAnswer=opp?roomAnswers.get(idx+':'+opp[0]):undefined,myAnswer=roomAnswers.get(answerKey);
+    const myVote=roomNext.get(idx+':'+uid),otherVote=opp?roomNext.get(idx+':'+opp[0]):undefined;
+    if(idx>=qs.length){
+     if(!roomMap.get('result-'+uid)){
+      roomMap.set('result-'+uid,true);
+      const old=leaderboard.get(uid)||{name,points:0,wins:0,played:0};
+      const won=score>otherScore;
+      leaderboard.set(uid,{name,points:Number(old.points||0)+score,wins:Number(old.wins||0)+(won?1:0),played:Number(old.played||0)+1});
+      const stats=JSON.parse(localStorage.getItem('mob_duel_progress')||'{"wins":0,"played":0}');
+      stats.played++;if(won)stats.wins++;localStorage.setItem('mob_duel_progress',JSON.stringify(stats));
+     }
+     p.innerHTML='<div style="max-width:650px;margin:35px auto;background:white;padding:25px;border-radius:24px;text-align:center"><div style="font-size:55px">🏆🐱</div><h2>'+(score===otherScore?'تعادل جامد! 🤝':score>otherScore?'كسبتي التحدي يا بطلة! 🏆':'المنافس كسب الجولة.. نعيدها؟ 💪')+'</h2><h3>'+esc(name)+' '+score+' — '+esc(opp?.[1]||other)+' '+otherScore+'</h3><p>الترتيب بيتحدث في قائمة المتصدرين.</p><button id="mobDuelExit" class="mob-action">إغلاق</button></div>';
+     $('#mobDuelExit').onclick=()=>p.remove();return;
+    }
+    const ready=people.length>=2,options=q?.[2]||[];
+    p.innerHTML='<div style="max-width:700px;margin:auto;background:#fff;border:1px solid #f0dce7;border-radius:22px;padding:18px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><button id="mobDuelExit" class="mob-action">خروج</button><b>🏆 تحدي المبصمجتية</b><span class="mob-pill">غرفة '+esc(code)+'</span></div><h3>'+esc(name)+' ضد '+esc(opp?.[1]||other)+'</h3><p>👥 اللاعبون: '+people.length+'/2 — '+names.map(esc).join(' • ')+'</p><h3>⭐ نقاطك: '+score+' — نقاط المنافس: '+otherScore+'</h3><div style="height:7px;background:#f6e5ee;border-radius:9px;overflow:hidden"><div style="height:100%;width:'+((idx/qs.length)*100)+'%;background:#e77cac"></div></div><p>السؤال '+(idx+1)+' من '+qs.length+'</p>'+
+    (!ready?'<div class="mob-challenge-progress">الغرفة اتفتحت. ابعتي الكود لصاحبتك؛ أول ما تدخل هيظهر السؤال تلقائيًا.</div>':
+     '<h3>'+esc(q?.[1]||'السؤال')+'</h3>'+options.map((x,i)=>'<button class="mob-action" data-da="'+i+'" '+(myAnswer!==undefined?'disabled':'')+' style="display:block;width:100%;margin:8px 0;text-align:right;'+(myAnswer===i?'background:#fff0f6;border-color:#e77cac':'')+'">'+esc(x)+'</button>').join('')+
+     (myAnswer!==undefined?'<p class="mob-challenge-progress">'+(myAnswer===q[3]?'✅ إجابة صحيحة!':'💗 اتسجلت إجابتك. راجعي الإجابة الصحيحة: '+esc(options[q[3]]||''))+'</p>':'<p>اختاري إجابتك؛ تقدري تجاوبِي من غير انتظار الطرف التاني.</p>')+
+     (myAnswer!==undefined&&otherAnswer!==undefined?'<div style="padding:12px;background:#f3f8f1;border-radius:12px"><b>التصحيح:</b> '+esc(options[q[3]]||'')+'<p>'+esc(q[4]||'راجعي شرح المحاضرة لتثبيت المعلومة.')+'</p></div>':'<p>'+(myAnswer!==undefined?'إجابتك اتسجلت؛ مستنيين المنافس يجاوب.':otherAnswer!==undefined?'المنافس جاوب؛ دورك تختاري.':'كل واحد يجاوب وقت ما يكون جاهز.')+'</p>')+
+     '<button id="mobDuelNext" class="mob-action primary" '+(myAnswer===undefined||otherAnswer===undefined?'disabled':'')+'>'+(myVote?'مستنيين المنافس يدوس التالي':otherVote?'التالي — المنافس جاهز':'التالي بعد ما تجاوبوا')+'</button>')+
+    '</div>';
+    $('#mobDuelExit').onclick=()=>{p.remove()};
+    p.querySelectorAll('[data-da]').forEach(btn=>btn.onclick=()=>{
+     const key=idx+':'+uid;if(roomAnswers.has(key))return;
+     const selected=Number(btn.dataset.da);roomAnswers.set(key,selected);
+     if(selected===q[3])roomScores.set(uid,Number(roomScores.get(uid)||0)+1);
+     draw();
+    });
+    $('#mobDuelNext')?.addEventListener('click',()=>{
+     if(roomAnswers.get(idx+':'+uid)===undefined||!opp||roomAnswers.get(idx+':'+opp[0])===undefined)return;
+     roomNext.set(idx+':'+uid,true);
+     if(roomNext.get(idx+':'+opp[0])){
+      roomMap.set('idx',idx+1);
+     }
+     draw();
+    });
+   }
+   const refresh=()=>draw();
+   roomMap.observe(refresh);roomPlayers.observe(refresh);roomScores.observe(refresh);roomAnswers.observe(refresh);roomNext.observe(refresh);
+   roomProvider.awareness.on('change',refresh);
+   draw();
+  }
+  window.__mobChallengeAction=(mode,code)=>{
+   if(mode==='create'||mode==='join'){
+    const c=String(code||'').trim().toUpperCase()||Math.random().toString(36).slice(2,8).toUpperCase();
+    duel(c,'منافسك');return c;
+   }
+   const p=peers().filter(x=>x.uid!==uid);
+   if(!p.length){react('bad','مش ظاهر عندي مذاكر تاني متصل دلوقتي. جربي تحديث الصفحة على الجهازين.');return false}
+   const target=p[Math.floor(Math.random()*p.length)],room=Math.random().toString(36).slice(2,9).toUpperCase(),id='e'+Date.now()+uid;
+   events.set(id,{id,type:'challenge',target:target.uid,from:uid,fromName:name,room,status:'pending'});
+   react('good','بعتنا التحدي لـ '+target.name+' 🐾');return true;
+  };
+  $('#mobChallenge')?.addEventListener('click',()=>window.__mobChallengeAction('random'));
+  $('#mobRoom')?.addEventListener('click',()=>{
+   const code=prompt('اكتبي كود غرفة المؤقت أو اتركيه فارغًا لإنشاء غرفة:',window.__mobPendingRoom||'');
+   window.__mobPendingRoom='';if(code===null)return;
+   const c=code.trim()||Math.random().toString(36).slice(2,8).toUpperCase(),map=joinRoom(c,'timer');
+   if(!map.get('timer'))map.set('timer',{remaining:1500,running:false,endAt:0});
+   let p=document.createElement('div');p.id='mobSharedTimer';p.style.cssText='position:fixed;inset:0;z-index:99994;background:#fff7fb;padding:20px;overflow:auto';
+   p.innerHTML='<div style="max-width:480px;margin:25px auto;background:white;padding:22px;border-radius:22px;text-align:center"><button id="mobTimerExit" class="mob-action">إغلاق</button><h2>⏱️ مؤقت جماعي</h2><p>كود الغرفة: <b id="mobTimerCode">'+esc(c)+'</b></p><button id="mobCopyRoom" class="mob-action">نسخ الكود والرابط</button><h1 id="mobSharedClock" style="font-size:56px;color:#d85f98">25:00</h1><button id="mobSharedStart" class="mob-action primary">ابدئي / إيقاف</button><button id="mobSharedReset" class="mob-action">إعادة 25 دقيقة</button></div>';
+   document.body.append(p);
+   $('#mobTimerExit').onclick=()=>p.remove();
+   $('#mobCopyRoom').onclick=async()=>{const text='كود الغرفة: '+c+'\n'+location.origin+location.pathname+'?studyroom='+c;try{await navigator.clipboard.writeText(text);react('good','اتنسخ الكود والرابط!')}catch(e){prompt('انسخي الرابط والكود:',text)}};
+   $('#mobSharedStart').onclick=()=>{let t=map.get('timer')||{},left=t.running?Math.max(0,Math.ceil((t.endAt-Date.now())/1000)):(t.remaining||1500);map.set('timer',{running:!t.running,remaining:left,endAt:!t.running?Date.now()+left*1000:0})};
+   $('#mobSharedReset').onclick=()=>map.set('timer',{remaining:1500,running:false,endAt:0});
+   if(roomTimer)clearInterval(roomTimer);
+   roomTimer=setInterval(()=>{let t=map.get('timer')||{},n=t.running?Math.max(0,Math.ceil((t.endAt-Date.now())/1000)):(t.remaining||1500);$('#mobSharedClock')&&($('#mobSharedClock').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'));if(t.running&&n===0)map.set('timer',{remaining:0,running:false,endAt:0})},500);
+  });
+  const url=new URLSearchParams(location.search),joinCode=url.get('duel')||url.get('studyroom');
+  if(joinCode)setTimeout(()=>duel(joinCode,'منافسك'),1300);
+ }catch(e){
+  const x=$('#mobOnlineCount');if(x)x.textContent='⚠️ تعذر الاتصال المباشر؛ أعيدي تحميل الصفحة.';
+  console.warn('Community connection failed',e);
+ }
 }
+
 function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();collab();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,350));else setTimeout(boot,350);
 })();
