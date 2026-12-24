@@ -181,12 +181,63 @@ function mobBonbonEvidence(q){
  const wrong=Number(q[3])===1;
  const generic=/وفق علامة الصح|وفق ملف بونبناية|راجعي التصحيح التفصيلي/.test(String(q[4]||''));
  let explanation=generic?(wrong?'العبارة خاطئة بحسب علامة (✖) في المرجع. راجعي التصحيح المرافق في الدليل النصي أدناه.':'العبارة صحيحة بحسب علامة (✔) في المرجع. الدليل النصي أدناه يوضح موضعها في الملف.'):String(q[4]||'');
- if(excerpt)explanation+=(wrong?' التصحيح/النص المرافق في المرجع: ':' الدليل النصي من المرجع: ')+excerpt;
+ // الدليل النصي يظهر منفصلًا في q[6] لتجنب تكراره داخل التفسير.
  return {page:bestPage+1,source:'بونبناية فاينال الأراضي، صفحة '+(bestPage+1),excerpt,explanation};
 }
 window.mobBonbonEvidence=mobBonbonEvidence;
 MCQS.forEach(q=>{
  if(Array.isArray(q[2])&&q[2][0]==='صح'&&q[2][1]==='غلط'){
+  if(String(q[1]).includes('اليوريا')&&String(q[1]).includes('الزراعة بدون تربة')){
+   q[1]='سرعة ذوبان اليوريا وحدها لا تكفي للحكم بأنها من أفضل مصادر النيتروجين في جميع نظم الزراعة بدون تربة';
+   q[3]=0;
+   q[4]='العبارة صحيحة: الذوبان وحده لا يحدد ملاءمة السماد للمحلول المغذي؛ يجب ضبط صور النيتروجين ونسب النترات إلى الأمونيوم/اليوريا حسب المحصول والنظام.';
+   q[5]='Penn State Extension (2024)؛ University of Missouri Extension (2026)؛ بونبناية، ص 3 (مراجعة علمية)';
+   q[6]='تستخدم وصفات الهيدروبونيك الشائعة نترات الكالسيوم ونترات/سلفات البوتاسيوم ونترات الأمونيوم، وتوصي إرشادات ميزوري بألا تتجاوز صور الأمونيا/اليوريا نسبة محددة من إجمالي النيتروجين.';
+   return;
+  }
+  if(String(q[1]).includes('العنصر الغذائي الضروري')){
+   q[1]='العنصر الغذائي الضروري هو العنصر الذي يحقق المعايير الثلاثة الأساسية للضرورة التي وضعها آرنون وستاوت';
+   q[3]=0;
+   q[4]='العبارة صحيحة. المعايير ثلاثة: لا تكتمل دورة حياة النبات بدونه، ولا يعوضه عنصر آخر، وله دور مباشر في تغذية النبات أو أيضه. تم تصحيح مفتاح المصدر الذي ذكر خمسة معايير بالخطأ.';
+   q[5]='Arnon & Stout (1939)؛ Springer – Plant and Soil (2021)؛ بونبناية، ص 6 (تصحيح علمي)';
+   q[6]='المعايير الثلاثة المعتمدة: إكمال دورة الحياة، خصوصية النقص وعدم إمكانية الاستبدال، والمشاركة المباشرة في تغذية النبات/الأيض.';
+   return;
+  }
+  if(String(q[1]).includes('المناطق الباردة')&&String(q[1]).includes('CEC')){
+   q[1]='قد ترتفع قيمة السعة التبادلية الكاتيونية في أراضي المناطق الباردة مقارنة بأراضي جافة مماثلة في القوام عند زيادة تراكم المادة العضوية';
+   q[4]='هذا اتجاه محتمل وليس قاعدة مناخية مطلقة؛ فالمادة العضوية ونوع معادن الطين ودرجة الحموضة تؤثر في قيمة CEC.';
+   q[5]='بونبناية فاينال الأراضي، صفحة 3؛ مذكرة أساسيات الأراضي، محاضرة 4';
+   q[6]='المقارنة صحيحة عند تثبيت القوام مع اختلاف تراكم المادة العضوية؛ ولا يجوز تعميمها بمعزل عن نوع المعادن وإدارة التربة.';
+   return;
+  }
+  if(String(q[1]).includes('تزداد قيمة السعة التبادلية للتربة مع ارتفاع')){
+   q[1]='قد تزداد السعة التبادلية الكاتيونية بارتفاع pH في الترب ذات الشحنات المتغيرة';
+   q[4]='ارتفاع pH يزيد الشحنة السالبة على أسطح بعض الغرويات ذات الشحنة المتغيرة، فيرفع CEC؛ أما الشحنات الدائمة فلا تتغير بالطريقة نفسها.';
+   q[5]='بونبناية فاينال الأراضي، صفحة 3؛ مرجع كيمياء الأراضي – الشحنات المتغيرة';
+   q[6]='التأثير مرتبط بنوع الغرويات والشحنة السطحية؛ لذلك استُخدمت كلمة «قد» بدل التعميم المطلق.';
+   return;
+  }
+  if(String(q[1]).includes('تحتوي')&&String(q[1]).includes('الأراضي الطينية')&&String(q[1]).includes('المسام الكلية')){
+   q[1]='غالبًا ما تكون المسامية الكلية في الأراضي الطينية أعلى منها في الأراضي الرملية، مع تأثرها ببناء التربة والانضغاط';
+   q[4]='هذه مقارنة عامة؛ فالطين غالبًا يمتلك مسامًا دقيقة أكثر، لكن البناء والانضغاط والإدارة قد تغير المسامية الفعلية.';
+   q[5]='بونبناية فاينال الأراضي، صفحة 4؛ مذكرة أساسيات الأراضي، محاضرة 2';
+   q[6]='استُبدلت كلمة «دائمًا» بـ«غالبًا» حتى لا تُعرض العلاقة كقاعدة مطلقة.';
+   return;
+  }
+  if(String(q[1]).includes('تعبر الكثافة الظاهرية عن مدى تماسك')){
+   q[1]='تتأثر الكثافة الظاهرية للتربة ببنائها وقوامها ودرجة انضغاطها';
+   q[4]='الكثافة الظاهرية هي كتلة التربة الجافة مقسومة على الحجم الكلي للعينة بما يشمل المسام؛ وتتغير بتغير البناء والقوام والانضغاط والمادة العضوية.';
+   q[5]='بونبناية فاينال الأراضي، صفحة 4؛ مذكرة أساسيات الأراضي، محاضرة 4';
+   q[6]='التعريف الكمي: الكثافة الظاهرية = كتلة التربة الجافة ÷ الحجم الكلي للتربة (المواد الصلبة + المسام).';
+   return;
+  }
+  if(String(q[1]).includes('التربية الناشئة')){
+   q[1]=String(q[1]).replace('التربية الناشئة','التربة الناشئة');
+   q[4]='تم ضبط المصطلح الإملائي إلى «التربة»؛ ويختلف عمق القطاع بحسب مادة الأصل والتضاريس وعوامل التكوين.';
+   q[5]='بونبناية فاينال الأراضي، صفحة 7؛ مذكرة أساسيات الأراضي، محاضرة 3';
+   q[6]='تصحيح إملائي للمصطلح: التربة الناشئة، وليس التربية الناشئة.';
+   return;
+  }
   if(String(q[1]).includes('المعدن هو المادة التي تتكون من اتحاد عنصرين')){
    q[1]='المعدن مادة طبيعية غير عضوية صلبة لها تركيب كيميائي محدد أو مدى محدود من التغير وبناء بلوري منتظم';
    q[4]='التعريف الأدق لا يشترط اتحاد عنصرين أو أكثر؛ فهناك معادن تتكون من عنصر واحد مثل الذهب والكبريت، ويشترط وجود بناء بلوري منتظم.';
@@ -214,6 +265,22 @@ MCQS.forEach(q=>{
   q[5]=q[5]||('مذكرة أساسيات الأراضي – المحاضرة '+q[0]);
  }
 });
+function mobCleanSoilText(value){
+ return String(value||'')
+  .replace(/االراضي/g,'الأراضي').replace(/األراضي/g,'الأراضي')
+  .replace(/االرض/g,'الأرض').replace(/االصل/g,'الأصل').replace(/االفق/g,'الأفق')
+  .replace(/اكاسيد/g,'أكاسيد').replace(/السيلكون/g,'السيليكون').replace(/الكميائية/g,'الكيميائية')
+  .replace(/متماسكه/g,'متماسكة').replace(/المندمجه/g,'المندمجة').replace(/معينه/g,'معينة')
+  .replace(/بكتريا/g,'بكتيريا').replace(/الماغنسيوم/g,'المغنيسيوم').replace(/المونتموريللونيت/g,'المونتموريلونيت')
+  .replace(/الكاؤولينيت/g,'الكاولينيت').replace(/االكسدة/g,'الأكسدة').replace(/االذابة/g,'الإذابة')
+  .replace(/االنيوني/g,'الأنيوني').replace(/االدمصاص/g,'الادمصاص').replace(/االستصلاح/g,'الاستصلاح')
+  .replace(/االحتفاظ/g,'الاحتفاظ').replace(/االامونيا/g,'الأمونيا').replace(/االسمدة/g,'الأسمدة')
+  .replace(/ال PH/gi,'pH').replace(/الPH/gi,'pH').replace(/الغير مالئمة/g,'غير الملائمة')
+  .replace(/نظرا/g,'نظرًا').replace(/معينه/g,'معينة');
+}
+MCQS.forEach(q=>{q[1]=mobCleanSoilText(q[1]);q[4]=mobCleanSoilText(q[4]);if(q[6])q[6]=mobCleanSoilText(q[6]);});
+const seenBonbonAfterReview=new Set();
+for(let i=MCQS.length-1;i>=0;i--){const q=MCQS[i];if(Array.isArray(q[2])&&q[2][0]==='صح'&&q[2][1]==='غلط'){const key=String(q[0])+'|'+mobCleanSoilText(q[1]).replace(/[\sـًٌٍَُِّْ]/g,'');if(seenBonbonAfterReview.has(key))MCQS.splice(i,1);else seenBonbonAfterReview.add(key);}}
 window.MOB_QUIZ_POOL=MCQS;
 const FILES=[['الباب التاسع – خصوبة التربة والأسمدة','إضافة جديدة من Drive: الباب التاسع • PDF','https://drive.usercontent.google.com/download?id=1DwG8dYuZ3NQxVgR-C5QVm6I5_FVlbEVr&export=download','🌱','https://drive.google.com/file/d/1DwG8dYuZ3NQxVgR-C5QVm6I5_FVlbEVr/preview'],['محاضرات أساسيات الأراضي (من 2 إلى 8)','ملف المنهج الأساسي • PDF','https://drive.usercontent.google.com/download?id=12GTvOW4OMTXyrL9Q5oeM8lN0E0w0G2RB&export=download','📚','https://drive.google.com/file/d/12GTvOW4OMTXyrL9Q5oeM8lN0E0w0G2RB/preview'],['تجميع أهم إضافات كل المحاضرات – تيم بادر','ملف الإضافات والملاحظات • PDF','https://drive.usercontent.google.com/download?id=1hKesqDTDn2fohMo0IQ048oTqjrVfHGWX&export=download','🌿','https://drive.google.com/file/d/1hKesqDTDn2fohMo0IQ048oTqjrVfHGWX/preview'],['أسئلة كتاب الدكتور – أراضي كاملة','بنك أسئلة الكتاب • PDF','https://drive.usercontent.google.com/download?id=1ue4SL53ylQgKeyJ4FcjXkGMHlLZZtVi8&export=download','📝','https://drive.google.com/file/d/1ue4SL53ylQgKeyJ4FcjXkGMHlLZZtVi8/preview'],['بونبناية فاينال الأراضي','مراجعة نهائية وبنك أسئلة • PDF','https://drive.usercontent.google.com/download?id=10wh9iZhbTCu29hIdUpN88Jk5DdzNEJho&export=download','🔥','https://drive.google.com/file/d/10wh9iZhbTCu29hIdUpN88Jk5DdzNEJho/preview'],['العلاقات الطردية والعكسية للأراضي','ملف العلاقات للمراجعة • PDF','https://drive.usercontent.google.com/download?id=19nStU8FK7tyfpEuCGMoAoOOrr-l7SYbF&export=download','🔁','https://drive.google.com/file/d/19nStU8FK7tyfpEuCGMoAoOOrr-l7SYbF/preview']]
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];let currentQuiz=0,score=0,answered=false,cardIndex=0,cardFlipped=false,activeMode='focus',remaining=1500,totalSeconds=1500,timerId=null,completed=Number(localStorage.getItem('tal_sessions')||0),focusMinutes=Number(localStorage.getItem('tal_minutes')||0);
