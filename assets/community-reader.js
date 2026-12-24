@@ -683,6 +683,7 @@ function socialApiLayer(){
  }
  function renderSnapshot(data){
   online=(data.online||[]).filter(x=>x.uid!==uid);
+  (data.friends||[]).forEach(friend=>saveFriend(friend.uid,friend.name,'accepted'));
   renderFriends();
   renderNotificationBell(data);
   processFriendEvents(data.friendRequests||[]);
