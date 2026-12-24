@@ -287,7 +287,8 @@ export default async function handler(req, res) {
       const testRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/');
       const tests = await Promise.all(testRows.filter(row => row.path.endsWith('/meta')).map(async row => {
         const answers = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/' + row.value.id + '/answers/');
-        return { ...row.value, answers: answers.map(item => item.value), mine: answers.some(item => item.value.uid === uid) };
+        const { correctIndex, explanation, ...safeTest } = row.value;
+        return { ...safeTest, answers: answers.map(item => item.value), mine: answers.some(item => item.value.uid === uid) };
       }));
       const messageRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/messages/');
       const messages = messageRows.map(row => row.value).sort((a,b)=>a.createdAt-b.createdAt).slice(-30);
