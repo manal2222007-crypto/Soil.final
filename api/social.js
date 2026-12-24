@@ -53,7 +53,9 @@ async function readBlob(blob) {
 }
 async function listBlobs(prefix, maxPages) {
   const all = []; let cursor;
-  for (let i = 0; i < (maxPages || 4); i += 1) {
+  // Paginate deeply so large rooms are not silently capped at the first 4,000 records.
+  const pageLimit = Number.isInteger(maxPages) ? maxPages : 1000;
+  for (let i = 0; i < pageLimit; i += 1) {
     const page = await list({ prefix, limit: 1000, cursor, token: TOKEN });
     all.push(...page.blobs);
     if (!page.hasMore || !page.cursor) break;
