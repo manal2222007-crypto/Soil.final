@@ -131,7 +131,7 @@ async function challengeState(id, uid) {
   const event = await requireChallenge(id, uid);
   const opponent = event.from === uid ? event.target : event.from;
   if (event.status !== 'accepted') {
-    return { status: event.status, event, currentIndex: 0, mine: null, theirs: null, bothAnswered: false, done: false, myScore: 0, otherScore: 0, opponent };
+    return { status: event.status, event, currentIndex: 0, mine: null, theirs: null, bothAnswered: false, done: false, myScore: 0, otherScore: 0, opponent, timeRemaining: null };
   }
   const answerRows = await latestRecords(PREFIX + '/challenges/' + id + '/answers/');
   const nextRows = await latestRecords(PREFIX + '/challenges/' + id + '/next/');
@@ -144,10 +144,11 @@ async function challengeState(id, uid) {
   const myScore = answerRows.filter(row => row.value.uid === uid && row.value.correct === true).length;
   const otherScore = answerRows.filter(row => row.value.uid === opponent && row.value.correct === true).length;
   return {
-    status: event.status, event, currentIndex, done: currentIndex >= event.questionCount,
+    status: event.status, event, currentIndex, done: currentIndex >= event.questionCount || (Number(event.endsAt) > 0 && Date.now() >= Number(event.endsAt)),
     mine, theirs: mine && theirs ? theirs : null, bothAnswered: !!mine && !!theirs,
     nextMine: next.has(currentIndex + ':' + uid), nextTheirs: next.has(currentIndex + ':' + opponent),
-    myScore, otherScore, opponent
+    myScore, otherScore, opponent,
+    timeRemaining: Number(event.endsAt) > 0 ? Math.max(0, Math.ceil((Number(event.endsAt) - Date.now()) / 1000)) : null
   };
 }
 export default async function handler(req, res) {
@@ -218,7 +219,7 @@ export default async function handler(req, res) {
       const base = PREFIX + '/challenges/' + id + '/meta';
       const event = await latestRecord(base);
       if (!event || event.target !== uid || event.status !== 'pending') return res.status(404).json({ error: 'طلب التحدي لم يعد متاحًا.' });
-      const next = { ...event, status, targetName: user.name, resolvedAt: now };
+      const next = { ...event, status, targetName: user.name, resolvedAt: now, ...(status === 'accepted' ? { startsAt: now, endsAt: now + 10 * 60_000 } : {}) };
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, event: next });
     }
