@@ -242,7 +242,7 @@ async function collab(){
    const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
    ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
    const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
-   section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفي صاحبتك بكودها مرة واحدة، وبعدها تقدري تبعتي لها تحدي مباشر من غير ما تدخلوا غرفة يدويًا.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 متصل</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كل واحدة تبعت كودها للتانية مرة واحدة، وبعد قبول الطلب هتظهروا في قائمة الأصدقاء.</p><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
+   section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفي صاحبتك بكودها مرة واحدة، وبعدها تقدري تبعتي لها تحدي مباشر من غير ما تدخلوا غرفة يدويًا.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 متصل</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إرسال طلب الصداقة</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كل واحدة تبعت كودها للتانية مرة واحدة، وبعد قبول الطلب هتظهروا في قائمة الأصدقاء.</p><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
    const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
    $('#mobMyFriendCode').value=uid;
    $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);socialStatus('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
@@ -477,7 +477,7 @@ function socialApiLayer(){
   const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
   ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart','friendJoinRoom'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
   const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
-  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفي صديقتك بكودها مرة واحدة. ابعتي تحدي، وهي تقبل أو ترفض، وتبدأوا تجاوبوا مع بعض من غير غرف أو أكواد غرف.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div><h3 style="font-size:14px;margin:18px 0 8px">مذاكرون متصلون الآن</h3><div id="mobOtherOnlineList" class="mob-code-friends"></div></section>';
+  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ابعتوا الأكواد لبعض مرة واحدة. طلب الإضافة هيظهر في جرس الإشعارات فوق، وبعد القبول هتفضلوا أصدقاء وتقدروا تتحدوا أو تذاكروا سوا.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
   const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
   $('#mobMyFriendCode').value=uid;
   $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);status('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
@@ -485,6 +485,8 @@ function socialApiLayer(){
   $('#mobFriendCodesList').addEventListener('click',event=>{
    const challenge=event.target.closest('[data-code-challenge]');
    if(challenge){sendChallenge(challenge.dataset.codeChallenge);return}
+   const study=event.target.closest('[data-code-study]');
+   if(study){sendFriendStudy(study.dataset.codeStudy);return}
    const remove=event.target.closest('[data-code-remove]');
    if(remove){writeFriends(readFriends().filter(x=>x.uid!==remove.dataset.codeRemove));renderFriends();status('اتحذفت الصديقة من قائمتك على الجهاز ده.')}
    const retry=event.target.closest('[data-code-retry]');
@@ -515,9 +517,16 @@ function socialApiLayer(){
  async function sendChallenge(code){
   const friend=readFriends().find(x=>x.uid===code);
   if(!friend||friend.status!=='accepted'){status('لازم صديقتك تقبل طلب الإضافة الأول.');return}
-  if(!online.some(x=>x.uid===code)){status('صديقتك مش متصلة دلوقتي. جربي لما تدخل.');return}
-  try{const result=await api('challenge-create',{target:code});status('طلب التحدي وصل لصديقتك. أول ما توافق هيفتح عندكم تلقائيًا 🏆');}
+  
+  try{const result=await api('challenge-create',{target:code});status('طلب التحدي اتبعت. هيظهر لصديقتك حتى لو مش متصلة، ولما توافق هيبدأ عندكم 🏆');}
   catch(error){status(error.message,true)}
+ }
+ async function sendFriendStudy(code){
+  try{
+   const result=await api('friend-study-create',{target:code,duration:25});
+   status('بعتنا دعوة مذاكرة ثنائية لصديقتك. هتظهر عندها في الإشعارات 💗');
+   if(typeof window.mobOpenGroupRoom==='function')window.mobOpenGroupRoom(result.event);
+  }catch(error){status(error.message,true)}
  }
  function renderFriends(){
   const onlineCount=online.length, badge=$('#mobFriendOnlineBadge'),count=$('#mobOnlineCount');
@@ -528,7 +537,7 @@ function socialApiLayer(){
    list.innerHTML=friends.length?friends.map(friend=>{
     const person=online.find(x=>x.uid===friend.uid),isOnline=!!person,friendName=person?.name||friend.name||'صديقة';
     const label=friend.status==='accepted'?(isOnline?'🟢 متصلة الآن':'⚪ غير متصلة'):friend.status==='pending'?'🕓 طلب الإضافة مُرسل':'↻ طلب الإضافة لم يكتمل';
-    const challengeButton=friend.status==='accepted'?'<button class="mob-action primary" data-code-challenge="'+esc(friend.uid)+'" '+(!isOnline?'disabled':'')+'>تحدي 🏆</button>':friend.status==='declined'?'<button class="mob-action" data-code-retry="'+esc(friend.uid)+'">إعادة الطلب</button>':'';
+    const challengeButton=friend.status==='accepted'?'<button class="mob-action primary" data-code-challenge="'+esc(friend.uid)+'">تحدي أسئلة 🏆</button><button class="mob-action" data-code-study="'+esc(friend.uid)+'">مذاكرة سوا 📚</button>':friend.status==='declined'?'<button class="mob-action" data-code-retry="'+esc(friend.uid)+'">إعادة الطلب</button>':'';
     return '<div class="mob-code-friend"><div><b>'+esc(friendName)+'</b><small>'+label+' • كود: '+esc(friend.uid)+'</small></div><div class="mob-code-actions">'+challengeButton+'<button class="mob-action" data-code-remove="'+esc(friend.uid)+'">حذف</button></div></div>';
    }).join(''):'<p class="mob-code-empty">لسه مفيش أصدقاء. اكتبي كود صديقتك في الخانة اللي فوق.</p>';
   }
