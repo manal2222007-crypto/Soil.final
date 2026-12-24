@@ -18,7 +18,7 @@ function settingsPanel(){
 function challengePanel(){
  let m=$('#mobChallengePanel');if(!m){m=document.createElement('div');m.id='mobChallengePanel';m.innerHTML='<div class="mob-challenge-card"><div class="mob-settings-head"><div><small>المبصمجتية • تحديات المذاكرة</small><h2>اختاري منافسك 🏆</h2></div><button id="mobChallengeClose">✕</button></div><p id="mobChallengeOnline">اختاري غرفة أو منافس.</p><div class="mob-challenge-actions"><button id="mobCreateRoom" class="mob-action">🔐 إنشاء غرفة بكود</button><button id="mobJoinRoom" class="mob-action">🔑 دخول بكود</button><button id="mobRandomPeer" class="mob-action primary">🎲 شخص عشوائي متصل</button><button id="mobVsCat" class="mob-action">🐱 تحدي القطة الذكية</button><button id="mobOpenTimer" class="mob-action">⏱️ مؤقت جماعي</button></div><div id="mobChallengeProgress" class="mob-challenge-progress"></div><p class="mob-settings-note">تحدي الشخص العشوائي يرسل دعوة لمذاكر متصل. لو مفيش حد، تقدري تلعبي مع القطة بأسئلة بنك المنهج.</p></div>';m.style.cssText='position:fixed;inset:0;z-index:100008;background:#291b2a66;display:none;place-items:center;padding:12px';document.body.append(m);
  $('#mobChallengeClose').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none'};
- $('#mobCreateRoom').onclick=()=>{let code=Math.random().toString(36).slice(2,8).toUpperCase();window.__mobChallengeAction?.('create',code);navigator.clipboard?.writeText(location.origin+location.pathname+'?studyroom='+code);alert('كود الغرفة: '+code+'\nابعتيه لصاحبتك عشان تدخل نفس التحدي.');m.style.display='none'};
+ $('#mobCreateRoom').onclick=async()=>{let code=Math.random().toString(36).slice(2,8).toUpperCase();window.__mobChallengeAction?.('create',code);let link=location.origin+location.pathname+'?studyroom='+code,txt='كود الغرفة: '+code+'\nرابط الدخول: '+link;try{await navigator.clipboard.writeText(txt);react('good','اتنسخ كود الغرفة والرابط! 🐾')}catch(e){prompt('انسخي الكود والرابط وابعتيهم لصاحبتك:',txt)}m.style.display='none'};
  $('#mobJoinRoom').onclick=()=>{let code=prompt('اكتبي كود الغرفة:');if(code)window.__mobChallengeAction?.('join',code.trim().toUpperCase());m.style.display='none'};
  $('#mobRandomPeer').onclick=()=>{let ok=window.__mobChallengeAction?.('random');if(!ok){react('bad','مفيش حد متصل دلوقتي؛ جربي تحدي القطة 🐱');duelAI()}m.style.display='none'};
  $('#mobVsCat').onclick=()=>{duelAI();m.style.display='none'};
@@ -69,7 +69,7 @@ async function collab(){
    const c=$('#mobChallengeOnline');if(c)c.textContent=n>1?'متصل الآن '+(n-1)+' غيرك — تقدري تتحدي حد منهم.':'أنتِ متصلة الآن. مستنيين مذاكرين تانيين يدخلوا.';
   }
   function setProfile(){
-   provider.awareness.setLocalStateField('profile',{uid,name,active:!document.hidden,lastSeen:Date.now()});
+   provider.awareness.setLocalStateField('profile',{uid,name,active:true,lastSeen:Date.now()});
   }
   setProfile();provider.awareness.on('change',count);
   document.addEventListener('visibilitychange',()=>{setProfile();count()});
@@ -160,7 +160,7 @@ async function collab(){
      '<h3>'+esc(q?.[1]||'السؤال')+'</h3>'+options.map((x,i)=>'<button class="mob-action" data-da="'+i+'" '+(myAnswer!==undefined?'disabled':'')+' style="display:block;width:100%;margin:8px 0;text-align:right;'+(myAnswer===i?'background:#fff0f6;border-color:#e77cac':'')+'">'+esc(x)+'</button>').join('')+
      (myAnswer!==undefined?'<p class="mob-challenge-progress">'+(myAnswer===q[3]?'✅ إجابة صحيحة!':'💗 اتسجلت إجابتك. راجعي الإجابة الصحيحة: '+esc(options[q[3]]||''))+'</p>':'<p>اختاري إجابتك؛ تقدري تجاوبِي من غير انتظار الطرف التاني.</p>')+
      (myAnswer!==undefined&&otherAnswer!==undefined?'<div style="padding:12px;background:#f3f8f1;border-radius:12px"><b>التصحيح:</b> '+esc(options[q[3]]||'')+'<p>'+esc(q[4]||'راجعي شرح المحاضرة لتثبيت المعلومة.')+'</p></div>':'<p>'+(myAnswer!==undefined?'إجابتك اتسجلت؛ مستنيين المنافس يجاوب.':otherAnswer!==undefined?'المنافس جاوب؛ دورك تختاري.':'كل واحد يجاوب وقت ما يكون جاهز.')+'</p>')+
-     '<button id="mobDuelNext" class="mob-action primary" '+(myAnswer===undefined||otherAnswer===undefined?'disabled':'')+'>'+(myVote?'مستنيين المنافس يدوس التالي':otherVote?'التالي — المنافس جاهز':'التالي بعد ما تجاوبوا')+'</button>')+
+     '<button id="mobDuelNext" class="mob-action primary" '+(myAnswer===undefined||otherAnswer===undefined||myVote?'disabled':'')+'>'+(myVote?'مستنيين المنافس يدوس التالي':otherVote?'التالي — المنافس جاهز':'التالي بعد ما تجاوبوا')+'</button>')+
     '</div>';
     $('#mobDuelExit').onclick=()=>{p.remove()};
     p.querySelectorAll('[data-da]').forEach(btn=>btn.onclick=()=>{
