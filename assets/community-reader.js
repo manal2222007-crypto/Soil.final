@@ -597,13 +597,19 @@ function socialApiLayer(){
  function closeChallenge(){
   if(challengeTimer){clearInterval(challengeTimer);challengeTimer=null}
   $('#mobDuelApi')?.remove();activeChallenge=null;activeDuelState=null;
+  window.navigate?.('friends');
  }
  function startChallenge(event){
   if(!event?.id||startedChallenges.has(event.id))return;
   startedChallenges.add(event.id);activeChallenge=event.id;activeDuelQuestions=questionListForChallenge(event.id);
   if(!activeDuelQuestions.length){status('بنك الأسئلة غير متاح حاليًا.',true);return}
-  const panel=document.createElement('div');panel.id='mobDuelApi';panel.style.cssText='position:fixed;inset:0;z-index:100020;background:#fff7fb;overflow:auto;padding:14px;color:#594555';
-  document.body.append(panel);
+  const host=$('#mobFriendChallengeContent');
+  if(!host){status('صفحة تحدي الأصدقاء غير جاهزة. حدّثي الصفحة. ',true);return}
+  host.replaceChildren();
+  const panel=document.createElement('section');panel.id='mobDuelApi';panel.className='mob-challenge-workspace';
+  if(!$('#mobFriendChallengeStyle')){const style=document.createElement('style');style.id='mobFriendChallengeStyle';style.textContent='.mob-challenge-workspace{max-width:900px;margin:16px auto;padding:14px;border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:var(--shadow)}';document.head.append(style)}
+  host.append(panel);
+  window.navigate?.('friend-challenge');
   panel.addEventListener('click',async eventClick=>{
    const answer=eventClick.target.closest('[data-duel-answer]');
    const next=eventClick.target.closest('#mobDuelApiNext');
@@ -720,24 +726,10 @@ function socialApiLayer(){
   finally{pollBusy=false}
  }
  function mountSocialBar(){
-  if(!$('#mobCommunityBar')){const bar=document.createElement('div');bar.id='mobCommunityBar';bar.innerHTML='<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>';const header=$('.topbar')||$('header');if(header)header.insertAdjacentElement('afterend',bar)}
-  if(!$('#mobOnlineCount'))$('#mobCommunityBar')?.insertAdjacentHTML('afterbegin','<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>');
-  if($('#mobOnlineCount')?.textContent?.includes('جاري الاتصال'))$('#mobOnlineCount').textContent='👥 0 متصل';
-  const bar=$('#mobCommunityBar');
-  const quick=[['friends','💗 الأصدقاء'],['group','🏆 التحدي الجماعي'],['study','📚 ذاكروا سوا']];
-  quick.forEach(([view,label])=>{
-   if(!bar.querySelector('[data-mob-quick-view="'+view+'"]')){
-    const button=document.createElement('button');button.type='button';button.className='mob-quick-link';button.dataset.mobQuickView=view;button.textContent=label;
-    button.setAttribute('aria-label',label);button.addEventListener('click',()=>window.navigate?.(view));bar.append(button);
-   }
-  });
+  $('#mobCommunityBar')?.remove();
+  $('#mobCommunityShortcuts')?.remove();
   $('#mobChallengeDock')?.remove();
-  $('#mobRoom')?.setAttribute('hidden','hidden');
-  if(!$('#mobQuickNavStyle')){
-   const style=document.createElement('style');style.id='mobQuickNavStyle';
-   style.textContent='#mobCommunityBar{position:sticky;top:72px;z-index:8;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 14px;margin:0;background:#fff9fbf2;border-bottom:1px solid #f1dce6;backdrop-filter:blur(12px)}#mobCommunityBar .mob-quick-link{border:1px solid #f0d9e6;background:linear-gradient(120deg,#fff,#fff1f7);color:#a34d78;border-radius:13px;padding:8px 12px;min-height:40px;font:700 12px Cairo,system-ui,sans-serif;white-space:nowrap;cursor:pointer}#mobCommunityBar .mob-quick-link:active{transform:scale(.98)}.mob-friend-group-actions{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.mob-friend-group-actions button{min-height:44px;flex:1 1 190px}@media(max-width:850px){#mobCommunityBar{top:64px;padding:7px 10px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#mobCommunityBar::-webkit-scrollbar{display:none}#mobCommunityBar .mob-quick-link{font-size:11px;padding:8px 10px;flex:0 0 auto}}';
-   document.head.append(style);
-  }
+  $('#mobRoom')?.remove();
  }
  window.__mobSetDisplayName=nextName=>{
   name=String(nextName||'').trim().slice(0,28)||('مذاكر '+uid.slice(-3));
