@@ -521,7 +521,7 @@ function socialApiLayer(){
   try{
    const result=await api('friend-study-create',{target:code,duration:25});
    status('بعتنا دعوة مذاكرة ثنائية لصديقتك. هتظهر عندها في الإشعارات 💗');
-   if(typeof window.mobOpenGroupRoom==='function')window.mobOpenGroupRoom(result.event);
+   if(typeof window.mobOpenGroupRoom==='function')window.mobOpenGroupRoom(result.event);else window.__mobPendingGroupEvent=result.event;
   }catch(error){status(error.message,true)}
  }
  function renderFriends(){
