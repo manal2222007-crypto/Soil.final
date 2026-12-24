@@ -665,6 +665,7 @@ renderLessons();renderVideoLessons();renderEssays();renderMap();renderQuiz();ren
  try{const stored=JSON.parse(localStorage.getItem('mob_timer_state')||'null');if(stored&&Number.isFinite(stored.remaining)&&typeof remaining!=='undefined'){remaining=Math.max(0,stored.remaining);if(stored.mode&&typeof activeMode!=='undefined'&&['focus','short','long'].includes(stored.mode))activeMode=stored.mode;if(typeof renderTimer==='function')renderTimer()}}catch{}
  setInterval(()=>{try{if(typeof remaining!=='undefined'&&typeof activeMode!=='undefined')localStorage.setItem('mob_timer_state',JSON.stringify({remaining,mode:activeMode,at:Date.now()}))}catch{}},2500);
 })();</script>
+<script src="assets/social-identity.js?v=1"></script>
 <script src="assets/community-reader.js"></script>
 <script src="assets/ux-recovery.js?v=4"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
