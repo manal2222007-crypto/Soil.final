@@ -461,7 +461,11 @@ function socialApiLayer(){
  }
  function status(message,isError=false){const el=$('#mobFriendCodeStatus');if(el){el.textContent=message;el.style.color=isError?'#c34b6a':'#9a6882'}}
  async function api(action,extra){
-  const response=await fetch('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({action,uid,authKey,name},extra||{}))});
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  let response;
+  try{response=await fetch('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,body:JSON.stringify(Object.assign({action,uid,authKey,name},extra||{}))})}
+  catch(error){throw new Error(error.name==='AbortError'?'انتهت مهلة الاتصال بخدمة الأصدقاء. حاولي مرة أخرى.':'تعذر الوصول لخدمة الأصدقاء. تحققي من الإنترنت.')}
+  finally{clearTimeout(timeout)}
   let data={};try{data=await response.json()}catch{}
   if(!response.ok)throw new Error(data.error||'تعذر الاتصال بخدمة الأصدقاء.');
   return data;
@@ -718,6 +722,7 @@ function socialApiLayer(){
  function mountSocialBar(){
   if(!$('#mobCommunityBar')){const bar=document.createElement('div');bar.id='mobCommunityBar';bar.innerHTML='<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>';const header=$('.topbar')||$('header');if(header)header.insertAdjacentElement('afterend',bar)}
   if(!$('#mobOnlineCount'))$('#mobCommunityBar')?.insertAdjacentHTML('afterbegin','<span class="mob-pill" id="mobOnlineCount">👥 0 متصل</span>');
+  if($('#mobOnlineCount')?.textContent?.includes('جاري الاتصال'))$('#mobOnlineCount').textContent='👥 0 متصل';
   const bar=$('#mobCommunityBar');
   const quick=[['friends','💗 الأصدقاء'],['group','🏆 التحدي الجماعي'],['study','📚 ذاكروا سوا']];
   quick.forEach(([view,label])=>{
