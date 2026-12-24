@@ -619,26 +619,26 @@ renderLessons();renderVideoLessons();renderEssays();renderMap();renderQuiz();ren
 
 })();
 </script>
-<script>
-(() => {
+<script>(() => {
  const records=[
-  {key:'lectures',name:'مجمع محاضرات الأراضي — المرجع الأساسي',pages:'529 صفحة • المحتوى النصي المفهرس',icon:'📚',text:window.MOB_SOURCE_TEXT||'',note:'المحتوى المستخرج من المرجع الأساسي. صفحات الرسوم والجداول والصور راجعي نسختها الأصلية PDF.'},
-  {key:'bon',name:'بونبناية فاينال الأراضي',pages:'21 صفحة • بنك أسئلة ومراجعة',icon:'🔥',text:window.MOB_BONBON_TEXT||'',note:'النص المستخرج من ملف البونبناية، والأسئلة المحولة موجودة في بنك الأسئلة التفاعلي.'},
-  {key:'relations',name:'العلاقات الطردية والعكسية',pages:'5 صفحات • علاقات الحفظ',icon:'🔁',text:window.MOB_REL_TEXT||'',note:'العلاقات المتاحة نصيًا من الملف.'},
-  {key:'doctor',name:'أسئلة كتاب الدكتور',pages:'14 صفحة • نسخة ممسوحة ضوئيًا',icon:'📝',text:window.MOB_DOCTOR_TEXT||'',note:'الملف الأصلي ممسوح ضوئيًا ولا يوجد نص قابل للاستخراج بشكل موثوق؛ افتحي PDF الأصلي من جهازك.'},
-  {key:'bader',name:'إضافات المحاضرات — تيم بادر',pages:'29 صفحة • نسخة ممسوحة ضوئيًا',icon:'🌿',text:window.MOB_BADER_TEXT||'',note:'الملف الأصلي ممسوح ضوئيًا ولا يوجد نص قابل للاستخراج بشكل موثوق؛ افتحي PDF الأصلي من جهازك.'}
+  ['مجمع محاضرات الأراضي — المرجع الأساسي','529 صفحة • PDF أصلي','📚'],
+  ['بونبناية فاينال الأراضي','بنك أسئلة • PDF أصلي','🔥'],
+  ['العلاقات الطردية والعكسية للأراضي','PDF أصلي','🔁'],
+  ['أسئلة كتاب الدكتور — أراضي','PDF ممسوح ضوئيًا','📝'],
+  ['تجميع أهم إضافات كل المحاضرات — تيم بادر','PDF أصلي','🌿'],
+  ['جميع سكاشن الوراثة — تيم فريسكا وتيم بادر','PDF أصلي','🧬'],
+  ['مجمع تبييض سكاشن الوراثة — تيم سديم','PDF أصلي','🧬'],
+  ['مذكرة عملي الوراثة','PDF أصلي','🧬'],
+  ['سكاشن البساتين — خضر وفاكهة وزينة','PDF أصلي','🌱']
  ];
- window.renderFiles=function(){const host=document.querySelector('#fileGrid');if(!host)return;host.innerHTML=records.map(r=>`<article class="file-card"><div class="file-icon">${r.icon}</div><div style="min-width:0;flex:1"><h3>${r.name}</h3><p>${r.pages}</p><small style="display:block;color:var(--muted);font-size:10px;line-height:1.8;margin-bottom:8px">${r.note}</small><div class="actions">${r.text.length>100?`<button class="btn" data-open-study="${r.key}">فتح المحتوى</button><button class="btn secondary" data-download-study="${r.key}">تنزيل TXT</button>`:`<button class="btn secondary" data-pdf-source="${r.key}">فتح PDF من الجهاز</button>`}</div></div></article>`).join('')+`<section class="panel" style="grid-column:1/-1"><h3>قارئ ملفات PDF الأصلية</h3><p style="font-size:12px;line-height:1.9;color:var(--muted)">ارفعي ملفات PDF الخمسة من جهازك لفتحها داخل المنصة، خصوصًا النسخ المصورة التي لا يظهر نصها في البحث. ملفات PDF الأصلية موجودة كذلك داخل حزمة المشروع الكاملة.</p><input class="field" id="mobLocalPdfInput" type="file" accept="application/pdf" multiple><div id="mobPdfView" style="margin-top:10px"></div></section>`;
-  document.querySelectorAll('[data-open-study]').forEach(b=>b.onclick=()=>{const r=records.find(x=>x.key===b.dataset.openStudy);if(!r)return;const win=window.open('','_blank');win.document.write(`<html lang="ar" dir="rtl"><meta charset="utf-8"><title>${r.name}</title><style>body{font-family:Cairo,Arial;white-space:pre-wrap;line-height:1.9;padding:24px;background:#fff9fc;color:#49394a}pre{white-space:pre-wrap;direction:rtl}</style><h2>${r.name}</h2><pre>${r.text.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre></html>`);win.document.close()});
-  document.querySelectorAll('[data-download-study]').forEach(b=>b.onclick=()=>{const r=records.find(x=>x.key===b.dataset.downloadStudy);if(!r)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.text],{type:'text/plain;charset=utf-8'}));a.download=`المبصمجتية-${r.key}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200)});
-  document.querySelectorAll('[data-pdf-source]').forEach(b=>b.onclick=()=>document.querySelector('#mobLocalPdfInput')?.click());
-  const input=document.querySelector('#mobLocalPdfInput');if(input)input.onchange=()=>{const host=document.querySelector('#mobPdfView');host.innerHTML='';[...input.files].forEach(f=>{const url=URL.createObjectURL(f),box=document.createElement('div');box.style.cssText='margin:12px 0;border:1px solid #f1dce6;border-radius:12px;overflow:hidden';box.innerHTML=`<p style="padding:10px;margin:0;background:#fff2f7;font-size:12px">${f.name}</p><iframe title="${f.name}" src="${url}" style="width:100%;height:72vh;border:0"></iframe>`;host.append(box)})};
+ window.renderFiles=function(){
+  const host=document.querySelector('#fileGrid');if(!host)return;
+  host.innerHTML=records.map((r,i)=>'<article class="file-card"><div class="file-icon">'+r[2]+'</div><div style="min-width:0;flex:1"><h3>'+r[0]+'</h3><p>'+r[1]+'</p><div class="actions"><button class="btn" data-pdf-source="'+i+'">📖 افتحي نسخة PDF من تطبيق الملفات</button></div></div></article>').join('')+'<section class="panel" style="grid-column:1/-1"><h3>قارئ PDF بالصفحات الأصلية</h3><p style="font-size:12px;line-height:1.9;color:var(--muted)">اختاري النسخة الأصلية من تطبيق «الملفات» على جهازك. القارئ يعرض صفحات PDF نفسها ويدعم القلم والهايلايتر والاستيكة والتكبير والملاحظات وسؤال المساعد عن الصفحة.</p></section>';
+  document.querySelectorAll('[data-pdf-source]').forEach(b=>b.onclick=()=>{const picker=document.querySelector('#mobReaderFile');if(picker){picker.value='';picker.click()}else toast('قارئ PDF غير جاهز؛ حدّثي الصفحة وجربي مرة أخرى')});
  };
  window.renderFiles();
- // Preserve the pastel visual identity while making the timer's last known state survive reloads.
- try { const stored=JSON.parse(localStorage.getItem('mob_timer_state')||'null'); if(stored&&Number.isFinite(stored.remaining)&&typeof remaining!=='undefined'){remaining=Math.max(0,stored.remaining);if(stored.mode&&typeof activeMode!=='undefined'&&['focus','short','long'].includes(stored.mode))activeMode=stored.mode; if(typeof renderTimer==='function')renderTimer();} } catch {}
+ try{const stored=JSON.parse(localStorage.getItem('mob_timer_state')||'null');if(stored&&Number.isFinite(stored.remaining)&&typeof remaining!=='undefined'){remaining=Math.max(0,stored.remaining);if(stored.mode&&typeof activeMode!=='undefined'&&['focus','short','long'].includes(stored.mode))activeMode=stored.mode;if(typeof renderTimer==='function')renderTimer()}}catch{}
  setInterval(()=>{try{if(typeof remaining!=='undefined'&&typeof activeMode!=='undefined')localStorage.setItem('mob_timer_state',JSON.stringify({remaining,mode:activeMode,at:Date.now()}))}catch{}},2500);
-})();
-</script>
+})();</script>
 <script src="assets/community-reader.js"></script>
 </body></html>
