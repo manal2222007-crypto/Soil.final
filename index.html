@@ -674,7 +674,7 @@ renderLessons();renderVideoLessons();renderEssays();renderMap();renderQuiz();ren
  setInterval(()=>{try{if(typeof remaining!=='undefined'&&typeof activeMode!=='undefined')localStorage.setItem('mob_timer_state',JSON.stringify({remaining,mode:activeMode,at:Date.now()}))}catch{}},2500);
 })();</script>
 <!-- Single social identity + challenge controller is provided by community-reader.js. -->
-<script src="assets/community-reader.js?v=4"></script>
+<script src="assets/community-reader.js?v=5"></script>
 <script src="assets/ux-recovery.js?v=6"></script>
 <!-- Legacy PeerJS friend system removed; the account-based social API is the single source of truth. -->
 <script>
@@ -721,6 +721,6 @@ document.addEventListener('DOMContentLoaded',init);
 document.addEventListener('click',e=>{if(e.target.closest('[data-view="friends"]'))setTimeout(init,80)});
 })();
 </script>
-<script src="assets/group-challenges.js?v=2"></script>
+<script src="assets/group-challenges.js?v=3"></script>
 </body>
 </html>
