@@ -439,6 +439,256 @@ function platformFixes(){
  },1250);
 }
 
-function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();collab();platformFixes();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
+
+function socialApiLayer(){
+ const FRIENDS_KEY='mob_code_friends_v1',AUTH_KEY='mob_uid_secret';
+ let uid=localStorage.getItem('mob_uid')||('u'+makeRandom(10));
+ localStorage.setItem('mob_uid',uid);
+ let authKey=localStorage.getItem(AUTH_KEY);
+ if(!authKey){authKey=makeRandom(48);localStorage.setItem(AUTH_KEY,authKey)}
+ let name=localStorage.getItem('mob_name')||('مذاكر '+uid.slice(-3));
+ let online=[],pollBusy=false,heartbeatBusy=false,activeChallenge=null,challengeTimer=null,lastChallengeState=null;
+ const promptedFriends=new Set(),promptedChallenges=new Set(),startedChallenges=new Set(),completedChallenges=new Set();
+ const readFriends=()=>{try{return JSON.parse(localStorage.getItem(FRIENDS_KEY)||'[]')}catch{return []}};
+ const writeFriends=rows=>localStorage.setItem(FRIENDS_KEY,JSON.stringify(rows));
+ function makeRandom(length){
+  const bytes=new Uint8Array(Math.ceil(length*3/4));
+  if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+  return btoa(String.fromCharCode(...bytes)).replace(/[+/=]/g,'').slice(0,length);
+ }
+ function status(message,isError=false){const el=$('#mobFriendCodeStatus');if(el){el.textContent=message;el.style.color=isError?'#c34b6a':'#9a6882'}}
+ async function api(action,extra){
+  const response=await fetch('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({action,uid,authKey,name},extra||{}))});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok)throw new Error(data.error||'تعذر الاتصال بخدمة الأصدقاء.');
+  return data;
+ }
+ function saveFriend(code,friendName,state){
+  const id=String(code||'').trim();if(!id||id===uid)return;
+  const rows=readFriends(),index=rows.findIndex(x=>x.uid===id);
+  const row={uid:id,name:String(friendName||'صديقة').slice(0,28),status:state||'accepted',updatedAt:Date.now()};
+  if(index>=0)rows[index]=Object.assign({},rows[index],row);else rows.push(row);
+  writeFriends(rows);
+ }
+ function mountFriendsPanel(){
+  const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
+  ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart','friendJoinRoom'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
+  const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
+  section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفي صديقتك بكودها مرة واحدة. ابعتي تحدي، وهي تقبل أو ترفض، وتبدأوا تجاوبوا مع بعض من غير غرف أو أكواد غرف.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 جاري الاتصال</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كودك ثابت على جهازك. ابعتيه لصديقتك وهي تبعتلك كودها، وبعدها هتظهروا لبعض.</p><h3 style="font-size:14px;margin:18px 0 8px">أصدقائي</h3><div id="mobFriendCodesList" class="mob-code-friends"></div><h3 style="font-size:14px;margin:18px 0 8px">مذاكرون متصلون الآن</h3><div id="mobOtherOnlineList" class="mob-code-friends"></div></section>';
+  const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
+  $('#mobMyFriendCode').value=uid;
+  $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);status('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
+  $('#mobAddFriendByCode').onclick=addFriendByCode;
+  $('#mobFriendCodesList').addEventListener('click',event=>{
+   const challenge=event.target.closest('[data-code-challenge]');
+   if(challenge){sendChallenge(challenge.dataset.codeChallenge);return}
+   const remove=event.target.closest('[data-code-remove]');
+   if(remove){writeFriends(readFriends().filter(x=>x.uid!==remove.dataset.codeRemove));renderFriends();status('اتحذفت الصديقة من قائمتك على الجهاز ده.')}
+   const retry=event.target.closest('[data-code-retry]');
+   if(retry){sendFriendRequest(retry.dataset.codeRetry)}
+  });
+  $('#mobOtherOnlineList').addEventListener('click',event=>{
+   const add=event.target.closest('[data-add-online]');
+   if(add)sendFriendRequest(add.dataset.addOnline);
+  });
+  renderFriends();
+ }
+ async function addFriendByCode(){
+  const input=$('#mobFriendCodeInput'),code=String(input?.value||'').trim();
+  if(!code){status('الصقي كود صديقتك الأول.');return}
+  if(code===uid){status('ده كودك إنتِ؛ اكتبي كود صديقتك.');return}
+  if(readFriends().some(x=>x.uid===code&&x.status==='accepted')){status('الصديقة دي موجودة عندك بالفعل.');return}
+  await sendFriendRequest(code);
+  if(input)input.value='';
+ }
+ async function sendFriendRequest(code){
+  try{
+   const result=await api('friend-request',{target:code});
+   saveFriend(code,online.find(x=>x.uid===code)?.name||'صديقة','pending');
+   if(result.event?.id){const rows=readFriends(),row=rows.find(x=>x.uid===code);if(row){row.requestId=result.event.id;writeFriends(rows)}}
+   renderFriends();status('طلب الإضافة اتبعت. أول ما صديقتك توافق هتظهر عندك كصديقة 💗');
+  }catch(error){status(error.message,true)}
+ }
+ async function sendChallenge(code){
+  const friend=readFriends().find(x=>x.uid===code);
+  if(!friend||friend.status!=='accepted'){status('لازم صديقتك تقبل طلب الإضافة الأول.');return}
+  if(!online.some(x=>x.uid===code)){status('صديقتك مش متصلة دلوقتي. جربي لما تدخل.');return}
+  try{const result=await api('challenge-create',{target:code});status('طلب التحدي وصل لصديقتك. أول ما توافق هيفتح عندكم تلقائيًا 🏆');}
+  catch(error){status(error.message,true)}
+ }
+ function renderFriends(){
+  const onlineCount=online.length, badge=$('#mobFriendOnlineBadge'),count=$('#mobOnlineCount');
+  if(badge)badge.textContent='🟢 '+onlineCount+' متصلين';
+  if(count)count.textContent='🟢 '+onlineCount+' مذاكرين متصلين الآن';
+  const friends=readFriends(),list=$('#mobFriendCodesList'),other=$('#mobOtherOnlineList');
+  if(list){
+   list.innerHTML=friends.length?friends.map(friend=>{
+    const person=online.find(x=>x.uid===friend.uid),isOnline=!!person,friendName=person?.name||friend.name||'صديقة';
+    const label=friend.status==='accepted'?(isOnline?'🟢 متصلة الآن':'⚪ غير متصلة'):friend.status==='pending'?'🕓 طلب الإضافة مُرسل':'↻ طلب الإضافة لم يكتمل';
+    const challengeButton=friend.status==='accepted'?'<button class="mob-action primary" data-code-challenge="'+esc(friend.uid)+'" '+(!isOnline?'disabled':'')+'>تحدي 🏆</button>':friend.status==='declined'?'<button class="mob-action" data-code-retry="'+esc(friend.uid)+'">إعادة الطلب</button>':'';
+    return '<div class="mob-code-friend"><div><b>'+esc(friendName)+'</b><small>'+label+' • كود: '+esc(friend.uid)+'</small></div><div class="mob-code-actions">'+challengeButton+'<button class="mob-action" data-code-remove="'+esc(friend.uid)+'">حذف</button></div></div>';
+   }).join(''):'<p class="mob-code-empty">لسه مفيش أصدقاء. اكتبي كود صديقتك في الخانة اللي فوق.</p>';
+  }
+  if(other){
+   const known=new Set(friends.map(x=>x.uid));
+   const guests=online.filter(x=>x.uid!==uid&&!known.has(x.uid));
+   other.innerHTML=guests.length?guests.map(person=>'<div class="mob-code-friend"><div><b>'+esc(person.name||'مذاكر')+'</b><small>🟢 متصل الآن • كود: '+esc(person.uid)+'</small></div><button class="mob-action" data-add-online="'+esc(person.uid)+'">إضافة</button></div>').join(''):'<p class="mob-code-empty">مفيش مذاكرين جدد متصلين دلوقتي.</p>';
+  }
+ }
+ function showSocialModal(title,message,acceptText,declineText,onAccept,onDecline){
+  const modal=document.createElement('div');modal.className='mob-social-modal';
+  const card=document.createElement('div');card.className='mob-social-card';
+  const icon=document.createElement('div');icon.style.fontSize='38px';icon.textContent='💌';
+  const heading=document.createElement('h3');heading.textContent=title;
+  const paragraph=document.createElement('p');paragraph.textContent=message;
+  const actions=document.createElement('div');actions.className='mob-social-actions';
+  const yes=document.createElement('button');yes.className='mob-action primary';yes.textContent=acceptText;
+  const no=document.createElement('button');no.className='mob-action';no.textContent=declineText;
+  actions.append(yes,no);card.append(icon,heading,paragraph,actions);modal.append(card);document.body.append(modal);
+  yes.onclick=async()=>{yes.disabled=true;no.disabled=true;try{await onAccept();modal.remove()}catch(error){yes.disabled=false;no.disabled=false;status(error.message,true)}};
+  no.onclick=async()=>{yes.disabled=true;no.disabled=true;try{await onDecline();modal.remove()}catch(error){yes.disabled=false;no.disabled=false;status(error.message,true)}};
+ }
+ function processFriendEvents(events){
+  events.forEach(event=>{
+   if(event.to===uid&&event.status==='pending'&&!promptedFriends.has(event.id)){
+    promptedFriends.add(event.id);
+    showSocialModal((event.fromName||'مذاكر')+' بعتتلك طلب إضافة', 'تضيفيها عندك وتظهروا لبعض في قائمة الأصدقاء؟','قبول الطلب','رفض',
+     async()=>{await api('friend-resolve',{id:event.id,status:'accepted'});saveFriend(event.from,event.fromName||'صديقة','accepted');renderFriends();status('اتقبل طلب الصداقة. تقدري تبعتي تحدي دلوقتي 💗')},
+     async()=>{await api('friend-resolve',{id:event.id,status:'declined'});status('تم رفض طلب الصداقة.')});
+   }
+   if(event.from===uid&&event.status==='accepted'){saveFriend(event.to,event.targetName||'صديقة','accepted');renderFriends();status('صديقتك قبلت طلب الإضافة 💗')}
+   if(event.from===uid&&event.status==='declined'){saveFriend(event.to,event.targetName||'صديقة','declined');renderFriends();status('طلب الإضافة اترفض. تقدري تعيدي الطلب لاحقًا.')}
+  });
+ }
+ function processChallengeEvents(events){
+  events.forEach(event=>{
+   if(event.target===uid&&event.status==='pending'&&!promptedChallenges.has(event.id)){
+    promptedChallenges.add(event.id);
+    showSocialModal((event.fromName||'صديقتك')+' بتطلب تتحداكي 🏆','تقبلي تحدي مذاكرة من غير غرف ولا أكواد غرف؟','أقبل التحدي 💪','رفض',
+     async()=>{await api('challenge-resolve',{id:event.id,status:'accepted'});startChallenge(event);status('بدأ التحدي! كل واحدة تجاوب في وقتها 💗')},
+     async()=>{await api('challenge-resolve',{id:event.id,status:'declined'});status('تم رفض طلب التحدي.')});
+   }
+   if(event.status==='accepted'&&(event.from===uid||event.target===uid))startChallenge(event);
+   if(event.status==='declined'&&event.from===uid)status((event.targetName||'صديقتك')+' اعتذرت عن التحدي.');
+  });
+ }
+ let activeDuelState=null,activeDuelQuestions=[],duelRefreshBusy=false;
+ function questionListForChallenge(id){
+  let pool=Array.isArray(window.MOB_QUIZ_POOL)?window.MOB_QUIZ_POOL:[];
+  if(!pool.length){try{pool=typeof MCQS!=='undefined'?MCQS:[]}catch{}}
+  pool=pool.filter(q=>Array.isArray(q)&&Array.isArray(q[2])&&q[2].length>1&&Number.isInteger(Number(q[3])));
+  let seed=0;for(let i=0;i<id.length;i++)seed=(Math.imul(seed,31)+id.charCodeAt(i))>>>0;
+  const indices=pool.map((q,i)=>i);
+  for(let i=indices.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[indices[i],indices[j]]=[indices[j],indices[i]]}
+  return indices.slice(0,10).map(i=>pool[i]);
+ }
+ function closeChallenge(){
+  if(challengeTimer){clearInterval(challengeTimer);challengeTimer=null}
+  $('#mobDuelApi')?.remove();activeChallenge=null;activeDuelState=null;
+ }
+ function startChallenge(event){
+  if(!event?.id||startedChallenges.has(event.id))return;
+  startedChallenges.add(event.id);activeChallenge=event.id;activeDuelQuestions=questionListForChallenge(event.id);
+  if(!activeDuelQuestions.length){status('بنك الأسئلة غير متاح حاليًا.',true);return}
+  const panel=document.createElement('div');panel.id='mobDuelApi';panel.style.cssText='position:fixed;inset:0;z-index:100020;background:#fff7fb;overflow:auto;padding:14px;color:#594555';
+  document.body.append(panel);
+  panel.addEventListener('click',async eventClick=>{
+   const answer=eventClick.target.closest('[data-duel-answer]');
+   const next=eventClick.target.closest('#mobDuelApiNext');
+   if(answer){
+    if(answer.disabled||!activeDuelState||activeDuelState.mine)return;
+    const q=activeDuelQuestions[activeDuelState.currentIndex],selected=Number(answer.dataset.duelAnswer);
+    answer.disabled=true;
+    try{await api('challenge-answer',{id:activeChallenge,questionIndex:activeDuelState.currentIndex,selected,correct:selected===Number(q[3])});await refreshChallenge()}
+    catch(error){status(error.message,true);await refreshChallenge()}
+   }
+   if(next&&activeDuelState){
+    if(!activeDuelState.bothAnswered||activeDuelState.nextMine)return;
+    next.disabled=true;
+    try{await api('challenge-next',{id:activeChallenge,questionIndex:activeDuelState.currentIndex});await refreshChallenge()}
+    catch(error){status(error.message,true);await refreshChallenge()}
+   }
+   const close=eventClick.target.closest('#mobDuelApiClose');
+   if(close)closeChallenge();
+  });
+  refreshChallenge();
+  challengeTimer=setInterval(refreshChallenge,2800);
+ }
+ function renderChallengeState(state){
+  activeDuelState=state;
+  const panel=$('#mobDuelApi');if(!panel)return;
+  const id=activeChallenge,q=activeDuelQuestions[state.currentIndex];
+  const friend=readFriends().find(x=>x.uid===state.opponent),opponentName=friend?.name||state.event?.targetName||state.event?.fromName||'صديقتك';
+  if(state.done){
+   if(!completedChallenges.has(id)){
+    completedChallenges.add(id);
+    const progress=JSON.parse(localStorage.getItem('mob_duel_progress')||'{"wins":0,"played":0}');
+    progress.played+=1;if(state.myScore>state.otherScore)progress.wins+=1;
+    localStorage.setItem('mob_duel_progress',JSON.stringify(progress));
+   }
+   panel.innerHTML='<div class="mob-challenge-card" style="max-width:620px;margin:35px auto;text-align:center"><div style="font-size:52px">🏆🐱</div><h2>'+(state.myScore===state.otherScore?'تعادل جميل! 🤝':state.myScore>state.otherScore?'كسبتي التحدي! 🏆':'المنافسة كسبت الجولة 💪')+'</h2><h3>'+esc(name)+' '+state.myScore+' — '+esc(opponentName)+' '+state.otherScore+'</h3><p>تقدمك: '+progress.wins+' فوز من '+progress.played+' تحدي</p><button id="mobDuelApiClose" class="mob-action primary">إغلاق</button></div>';
+   return;
+  }
+  if(!q){panel.innerHTML='<div class="mob-challenge-card"><p>مش لاقية أسئلة كفاية للتحدي. راجعي بنك الأسئلة.</p><button id="mobDuelApiClose" class="mob-action">إغلاق</button></div>';return}
+  const options=q[2]||[],mine=state.mine;
+  const optionHtml=options.map((option,index)=>{
+   const selected=mine&&Number(mine.selected)===index;
+   const style=state.bothAnswered&&index===Number(q[3])?'background:#e7f7eb;border-color:#70b887':selected?'background:#fff0f6;border-color:#e77cac':'';
+   return '<button class="mob-action" data-duel-answer="'+index+'" '+(mine?'disabled':'')+' style="display:block;width:100%;margin:8px 0;text-align:right;'+style+'">'+esc(option)+'</button>';
+  }).join('');
+  let feedback='';
+  if(state.bothAnswered){
+   feedback='<div class="mob-challenge-progress" style="background:#eff8f0;color:#34734d"><b>الإجابة الصحيحة:</b> '+esc(options[Number(q[3])]||'')+'<p>'+esc(q[4]||'راجعي شرح المحاضرة لتثبيت المعلومة.')+'</p></div>';
+  }else if(mine){feedback='<p class="mob-challenge-progress">إجابتك اتسجلت. مستنيين '+esc(opponentName)+' يجاوب؛ تقدري تستني من غير ما تعيدي الإجابة.</p>'}
+  else{feedback='<p>اختاري إجابتك في أي وقت. إجابتك مستقلة عن إجابة صديقتك.</p>'}
+  const nextText=state.nextMine?'إجابتك اتسجلت — مستنيين صديقتك':state.nextTheirs?'صديقتك جاهزة — اضغطي التالي':'السؤال التالي بعد إجابة الطرفين';
+  panel.innerHTML='<div class="mob-challenge-card" style="max-width:720px;margin:18px auto"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><button id="mobDuelApiClose" class="mob-action">خروج</button><b>🏆 تحدي المبصمجتية</b><span class="mob-pill">من غير غرفة</span></div><h3>'+esc(name)+' ضد '+esc(opponentName)+'</h3><div class="mob-challenge-progress">نقاطك '+state.myScore+' — نقاط صديقتك '+state.otherScore+'</div><small>السؤال '+(state.currentIndex+1)+' من 10</small><h2 style="font-size:18px;line-height:1.8">'+esc(q[1])+'</h2>'+optionHtml+feedback+'<button id="mobDuelApiNext" class="mob-action primary" '+(!state.bothAnswered||state.nextMine?'disabled':'')+'>'+nextText+'</button></div>';
+ }
+ async function refreshChallenge(){
+  if(!activeChallenge||duelRefreshBusy)return;
+  duelRefreshBusy=true;
+  try{const result=await api('challenge-state',{id:activeChallenge});renderChallengeState(result.state)}
+  catch(error){status(error.message,true)}
+  finally{duelRefreshBusy=false}
+ }
+ function renderSnapshot(data){
+  online=(data.online||[]).filter(x=>x.uid!==uid);
+  renderFriends();
+  processFriendEvents(data.friendRequests||[]);
+  processChallengeEvents(data.challenges||[]);
+ }
+ async function heartbeat(){
+  if(heartbeatBusy||document.visibilityState==='hidden')return;
+  heartbeatBusy=true;
+  try{await api('heartbeat')}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ تعذر الاتصال بالأصدقاء';console.warn('Social heartbeat:',error.message)}
+  finally{heartbeatBusy=false}
+ }
+ async function pollSnapshot(){
+  if(pollBusy||document.visibilityState==='hidden')return;
+  pollBusy=true;
+  try{const result=await api('snapshot');renderSnapshot(result)}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ '+error.message;console.warn('Social poll:',error.message)}
+  finally{pollBusy=false}
+ }
+ function mountSocialBar(){
+  if(!$('#mobCommunityBar')){const bar=document.createElement('div');bar.id='mobCommunityBar';bar.innerHTML='<span class="mob-pill" id="mobOnlineCount">🟢 جاري الاتصال بالأصدقاء…</span>';const header=$('.topbar')||$('header');if(header)header.insertAdjacentElement('afterend',bar)}
+  if(!$('#mobOnlineCount'))$('#mobCommunityBar')?.insertAdjacentHTML('afterbegin','<span class="mob-pill" id="mobOnlineCount">🟢 جاري الاتصال بالأصدقاء…</span>');
+  const dock=$('#mobChallengeDock');if(dock)dock.onclick=()=>window.navigate('friends');
+  $('#mobRoom')?.setAttribute('hidden','hidden');
+ }
+ window.__mobSetDisplayName=nextName=>{
+  name=String(nextName||'').trim().slice(0,28)||('مذاكر '+uid.slice(-3));
+  localStorage.setItem('mob_name',name);heartbeat();
+ };
+ mountSocialBar();mountFriendsPanel();
+ heartbeat().then(pollSnapshot);
+ const heartbeatTimer=setInterval(heartbeat,18_000);
+ const pollTimer=setInterval(pollSnapshot,5_500);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){heartbeat();pollSnapshot()}});
+ window.addEventListener('pagehide',()=>{clearInterval(heartbeatTimer);clearInterval(pollTimer);if(challengeTimer)clearInterval(challengeTimer)});
+}
+
+function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();socialApiLayer();platformFixes();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,350));else setTimeout(boot,350);
 })();
