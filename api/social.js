@@ -331,7 +331,7 @@ export default async function handler(req, res) {
       const participants = (event.participants || []).map(participantUid => {
         const score = scores.find(item => item.uid === participantUid);
         const profile = presence.get(participantUid);
-        return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0 };
+        return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0, lastMilestoneAt: score?.lastMilestoneAt || 0 };
       });
       const testRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/');
       const tests = await Promise.all(testRows.filter(row => row.path.includes('/meta/')).map(async row => {
@@ -434,7 +434,8 @@ export default async function handler(req, res) {
       if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
       const base = PREFIX + '/group-challenges/' + id + '/scores/' + uid;
       const previous = await latestRecord(base) || { uid, name: user.name, points: 0, answered: 0, correct: 0, lastMilestoneAt: 0 };
-      if (now - Number(previous.lastMilestoneAt || 0) < 10 * 60_000) return res.status(409).json({ error: 'مكافأة الالتزام بتتحسب مرة كل 10 دقائق.' });
+      const lastMilestoneAt = Number(previous.lastMilestoneAt || event.startsAt || event.createdAt || now);
+      if (now - lastMilestoneAt < 10 * 60_000) return res.status(409).json({ error: 'مكافأة الالتزام بتتحسب بعد كل 10 دقائق مذاكرة فعلية.' });
       const next = { ...previous, uid, name: user.name, points: Number(previous.points || 0) + 5, lastMilestoneAt: now, updatedAt: now };
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, points: next.points, earned: 5 });
