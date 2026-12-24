@@ -56,7 +56,8 @@ async function collab(){
   let name=localStorage.getItem('mob_name')||'مذاكر '+uid.slice(-3);
   localStorage.setItem('mob_name',name);
   const doc=new Y.Doc();
-  const provider=new Provider('mobasmagtya-open-lobby-v2',doc,{signaling:['wss://signaling.yjs.dev']});
+  const SIGNALING_SERVERS=['wss://y-webrtc-signaling-eu.herokuapp.com','wss://y-webrtc-signaling-us.herokuapp.com','wss://y-webrtc-eu.fly.dev'];
+  const provider=new Provider('mobasmagtya-open-lobby-v2',doc,{signaling:SIGNALING_SERVERS});
   const events=doc.getMap('events'),leaderboard=doc.getMap('leaderboard');
   const seen=new Set(),acceptedSeen=new Set(),friendRequestSeen=new Set(),acceptedFriendSeen=new Set();
   function peers(){
@@ -71,7 +72,7 @@ async function collab(){
   function setProfile(){
    provider.awareness.setLocalStateField('profile',{uid,name,active:true,lastSeen:Date.now()});
   }
-  setProfile();provider.awareness.on('change',count);
+  setProfile();provider.awareness.on('change',count);count();
   document.addEventListener('visibilitychange',()=>{setProfile();count()});
   const heartbeat=setInterval(()=>{setProfile();count()},12000);
   window.__mobSetDisplayName=n=>{
@@ -124,7 +125,7 @@ async function collab(){
    if(roomTimer){clearInterval(roomTimer);roomTimer=null}
    if(roomProvider){roomProvider.awareness.setLocalState(null);roomProvider.destroy()}
    roomDoc=new Y.Doc();
-   roomProvider=new Provider('mobasmagtya-'+type+'-'+code,roomDoc,{signaling:['wss://signaling.yjs.dev']});
+   roomProvider=new Provider('mobasmagtya-'+type+'-'+code,roomDoc,{signaling:SIGNALING_SERVERS});
    roomProvider.awareness.setLocalStateField('profile',{uid,name,active:true});
    roomMap=roomDoc.getMap('roomMeta');roomPlayers=roomDoc.getMap('players');roomScores=roomDoc.getMap('scores');
    roomAnswers=roomDoc.getMap('answers');roomNext=roomDoc.getMap('nextVotes');
