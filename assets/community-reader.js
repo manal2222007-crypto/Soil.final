@@ -407,7 +407,7 @@ function platformFixes(){
   const notesButton=event.target.closest('[data-video-notes]');
   if(notesButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();window.navigate('lessons');if(typeof showLesson==='function')showLesson(Number(notesButton.dataset.videoNotes));return}
   const downloadButton=event.target.closest('#mobDownloadScript');
-  if(downloadButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const controller=window.__mobVideoController,txt=controller?controller.text(true):'تعذر الحصول على نص المحاضرة.';const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.download='المبصمجتية-نص-محاضرة-'+videoUnit+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return}
+  if(downloadButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const controller=window.__mobVideoController,txt=controller?controller.text(true):'تعذر الحصول على نص المحاضرة.';const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.download='المبصمجتية-نص-محاضرة-'+(controller?.state().unit||1)+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return}
   const prev=event.target.closest('#mobScenePrev');
   if(prev){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();changeVideoScene(-1);return}
   const next=event.target.closest('#mobSceneNext');
