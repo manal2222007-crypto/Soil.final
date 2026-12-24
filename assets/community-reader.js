@@ -430,11 +430,14 @@ function platformFixes(){
  setTimeout(()=>{
   try{
    const saved=JSON.parse(localStorage.getItem('mob_app_last_state_v1')||'null');
+   // Restore the last section, but never restore an old page scroll offset:
+   // the previous section may have been much taller than this one, which can
+   // push the newly loaded screen past its content on mobile.
    if(saved?.view&&document.getElementById('view-'+saved.view)){
     if(typeof window.navigate==='function')window.navigate(saved.view);
     if(Number.isFinite(saved.videoUnit)&&window.__mobVideoController)window.__mobVideoController.restore(saved.videoUnit,saved.scene);
-    window.scrollTo({top:Math.max(0,Number(saved.scrollY)||0),behavior:'instant'});
    }
+   window.scrollTo(0,0);
   }catch{}
  },1250);
 }
