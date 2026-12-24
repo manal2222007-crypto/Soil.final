@@ -40,7 +40,7 @@ function restoreInk(){let c=$('#readerInk');inkCtx=c.getContext('2d');inkCtx.cle
 async function drawPage(){let page=await pdfDoc.getPage(pdfPage),v=page.getViewport({scale:pdfScale,rotation:pdfRotation}),c=$('#readerCanvas'),ink=$('#readerInk'),d=Math.min(2,devicePixelRatio||1);c.width=ink.width=v.width*d;c.height=ink.height=v.height*d;c.style.width=ink.style.width=v.width+'px';c.style.height=ink.style.height=v.height+'px';$('#readerPage').style.width=v.width+'px';$('#readerPage').style.height=v.height+'px';let ctx=c.getContext('2d');ctx.setTransform(d,0,0,d,0,0);await page.render({canvasContext:ctx,viewport:v}).promise;let tc=await page.getTextContent();pdfText=tc.items.map(x=>x.str).join(' ');$('#readerPageNo').textContent=pdfPage+' / '+pdfDoc.numPages;$('#readerZoom').textContent=Math.round(pdfScale*100)+'%';restoreInk();$('#readerNotes').value=localStorage.getItem('mob_notes_'+pdfKey+'_'+pdfPage)||''}
 function bindReader(){let c=$('#readerInk'),drawing=false,last=null;const pos=e=>{let r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}};c.addEventListener('pointerdown',e=>{if($('#readerTool').value==='hand')return;drawing=true;last=pos(e);c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',e=>{if(!drawing)return;let p=pos(e),tool=$('#readerTool').value;inkCtx.lineCap='round';inkCtx.lineJoin='round';inkCtx.lineWidth=(tool==='highlighter'?22:tool==='eraser'?34:3.5)*(c.width/c.clientWidth);inkCtx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';inkCtx.strokeStyle=tool==='highlighter'?'#ffe45b':$('#readerColor').value;inkCtx.globalAlpha=tool==='highlighter'?.3:1;inkCtx.beginPath();inkCtx.moveTo(last.x,last.y);inkCtx.lineTo(p.x,p.y);inkCtx.stroke();last=p});['pointerup','pointercancel','lostpointercapture'].forEach(n=>c.addEventListener(n,()=>{if(drawing){drawing=false;inkCtx.globalAlpha=1;saveInk()}}))}
 function setupReader(){readerShell();if(!$('#readerInk').dataset.bound){bindReader();$('#readerInk').dataset.bound='1'}$('#readerClose').onclick=()=>{$('#mobReader').classList.remove('open');if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null}pdfDoc=null};$('#readerAssistantToggle').onclick=()=>{$('.reader-side').classList.toggle('collapsed')};document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#mobReader')?.classList.remove('open')});$('#readerPrev').onclick=()=>{if(pdfPage>1){pdfPage--;drawPage()}};$('#readerNext').onclick=()=>{if(pdfDoc&&pdfPage<pdfDoc.numPages){pdfPage++;drawPage()}};$('#readerZoomIn').onclick=()=>{pdfScale=Math.min(2.5,pdfScale+.15);drawPage()};$('#readerZoomOut').onclick=()=>{pdfScale=Math.max(.5,pdfScale-.15);drawPage()};$('#readerRotate').onclick=()=>{pdfRotation=(pdfRotation+90)%360;drawPage()};$('#readerClear').onclick=()=>{inkCtx.clearRect(0,0,$('#readerInk').width,$('#readerInk').height);saveInk()};$('#readerSaveNotes').onclick=()=>{localStorage.setItem('mob_notes_'+pdfKey+'_'+pdfPage,$('#readerNotes').value);react('good','ملاحظاتك اتحفظت!')};$('#readerAsk').onclick=async()=>{let q=$('#readerQuestion').value.trim();if(!q)return;$('#readerAnswer').textContent='براجع الصفحة…';try{let r=await fetch('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q,context:'ملف '+pdfKey+' صفحة '+pdfPage+': '+pdfText.slice(0,9000)})});let d=await r.json();$('#readerAnswer').textContent=d.answer||pdfText.slice(0,1600)}catch{$('#readerAnswer').textContent='نص الصفحة: '+pdfText.slice(0,1600)}}}
-async function openPdf(src,name){setupReader();if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null}const file=src instanceof File?src:null;const url=file?URL.createObjectURL(file):String(src);activePdfUrl=String(url).startsWith('blob:')?url:null;$('#mobReader').classList.add('open');$('#readerStatus').textContent='جاري تحميل صفحات PDF الأصلية…';pdfKey=name;const frame=$('#readerNative');if(frame)frame.style.display='none';$('#readerPage').style.display='block';try{const lib=await pdfLib();const data=file?new Uint8Array(await file.arrayBuffer()):url;pdfDoc=await lib.getDocument({data,disableWorker:true,isEvalSupported:false,useSystemFonts:true}).promise;pdfPage=1;pdfScale=1;pdfRotation=0;await drawPage();$('#readerStatus').textContent='تم فتح صفحات PDF الأصلية. القلم والهايلايتر والاستيكة والتكبير والمساعد جاهزين.'}catch(e){pdfDoc=null;$('#readerPage').style.display='none';if(frame){frame.src=url;frame.style.display='block'}$('#readerStatus').textContent='تعذر رسم الملف داخل القارئ: '+String(e.message||e)+' — يمكنك فتحه بتطبيق PDF على جهازك.'}}
+async function openPdf(src,name){setupReader();if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null}const file=src instanceof File?src:null;const url=file?URL.createObjectURL(file):String(src);activePdfUrl=String(url).startsWith('blob:')?url:null;$('#mobReader').classList.add('open');$('#readerStatus').textContent='جاري تحميل صفحات PDF الأصلية…';pdfKey=name;const frame=$('#readerNative');if(frame)frame.style.display='none';$('#readerPage').style.display='block';try{const lib=await pdfLib();const data=file?new Uint8Array(await file.arrayBuffer()):url;const loading=file?lib.getDocument({data,disableWorker:true,isEvalSupported:false,useSystemFonts:true}):lib.getDocument({url,disableWorker:true,isEvalSupported:false,useSystemFonts:true});pdfDoc=await loading.promise;pdfPage=1;pdfScale=1;pdfRotation=0;await drawPage();$('#readerStatus').textContent='تم فتح صفحات PDF الأصلية. القلم والهايلايتر والاستيكة والتكبير والمساعد جاهزين.'}catch(e){pdfDoc=null;$('#readerPage').style.display='none';if(frame){frame.src=url;frame.style.display='block'}$('#readerStatus').textContent='تعذر رسم الملف داخل القارئ: '+String(e.message||e)+' — يمكنك فتحه بتطبيق PDF على جهازك.'}}
 function fileReader(){let v=$('#view-files');if(!v||$('#mobReaderLaunch'))return;let p=document.createElement('section');p.id='mobReaderLaunch';p.className='panel';p.style.margin='14px 0';p.innerHTML='<h3>📖 قارئ PDF الحقيقي</h3><p style="font-size:12px;line-height:1.8">افتحي ملف PDF من جهازك؛ هيظهر كصفحات PDF مرسومة مش كنص ملخبط. تقدري تكتبي بالقلم وتعملي هايلايت وتمسحي وتكبري وتصغري وتسألي المساعد عن الصفحة.</p><label id="mobPdfDrop" style="display:grid;place-items:center;gap:8px;border:2px dashed #e9b8d0;border-radius:16px;padding:18px;background:#fff7fb;cursor:pointer"><b>📄 اختاري ملف PDF أو اسحبيه هنا</b><small id="mobPdfName">لم يتم اختيار ملف بعد</small><input id="mobReaderFile" type="file" accept="application/pdf,.pdf" style="max-width:100%"></label><button id="mobReaderOpen" class="mob-action primary" style="margin-top:10px">فتح الـ PDF</button>';v.prepend(p);$('#mobReaderFile').onchange=()=>{$('#mobPdfName').textContent=$('#mobReaderFile').files[0]?.name||'لم يتم اختيار ملف بعد'};let drop=$('#mobPdfDrop');drop.ondragover=e=>{e.preventDefault();drop.style.background='#ffeaf3'};drop.ondragleave=()=>drop.style.background='#fff7fb';drop.ondrop=e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f&&(/pdf/i.test(f.type)||f.name.toLowerCase().endsWith('.pdf'))){let dt=new DataTransfer();dt.items.add(f);$('#mobReaderFile').files=dt.files;$('#mobPdfName').textContent=f.name}};$('#mobReaderOpen').onclick=()=>{let f=$('#mobReaderFile').files[0];if(!f){$('#mobReaderFile').click();return}if(!f.name.toLowerCase().endsWith('.pdf')&&f.type!=='application/pdf'){react('bad','اختاري ملف PDF بس');return}openPdf(f,f.name)}}
 function quizDecor(){let area=$('#quizArea');if(area&&!area.dataset.mobDecor){area.dataset.mobDecor='1';new MutationObserver(()=>{let f=$('#quizFeedback');if(f&&f.textContent.trim()&&!f.dataset.cat){f.dataset.cat='1';let good=f.textContent.includes('إجابة صحيحة'),im=document.createElement('img');im.src=sticker(good?'happy':'crying');im.style.cssText='width:72px;height:72px;object-fit:contain;float:left;margin:4px 10px';f.prepend(im);react(good?'good':'bad',good?'إجابة صح! عاش يا بطلة 💗':'ولا يهمك، الغلط بيعلّم 🐱')}}).observe(area,{childList:true,subtree:true,characterData:true})}
  let filt=$('.mob-quiz-filter');if(filt&&!$('#mobFreshQuiz')){let b=document.createElement('button');b.id='mobFreshQuiz';b.className='mob-action';b.textContent='🔄 أسئلة جديدة';b.onclick=()=>{if(typeof MCQS!=='undefined'){let pool=MCQS.map((q,i)=>i).filter(i=>typeof quizLecture==='undefined'||quizLecture==='all'||String(MCQS[i][0])===String(quizLecture));quizPool=pool.sort(()=>Math.random()-.5);currentQuiz=0;score=0;renderQuiz();react('good','جهزتلك أسئلة جديدة!')}};filt.append(b)}
@@ -58,7 +58,7 @@ async function collab(){
   const doc=new Y.Doc();
   const provider=new Provider('mobasmagtya-open-lobby-v2',doc,{signaling:['wss://signaling.yjs.dev']});
   const events=doc.getMap('events'),leaderboard=doc.getMap('leaderboard');
-  const seen=new Set(),acceptedSeen=new Set();
+  const seen=new Set(),acceptedSeen=new Set(),friendRequestSeen=new Set(),acceptedFriendSeen=new Set();
   function peers(){
    const now=Date.now(),all=[...provider.awareness.getStates().values()].map(x=>x.profile).filter(p=>p&&p.uid&&p.active!==false);
    return [...new Map(all.map(p=>[p.uid,p])).values()];
@@ -97,6 +97,11 @@ async function collab(){
    const bar=$('#mobCommunityBar');
    if(bar){const b=document.createElement('button');b.id='mobLeaderboardOpen';b.className='mob-action';b.textContent='🏆 المتصدرون';b.onclick=()=>{renderLeaderboard();$('#mobLeaderboard').style.display='block'};bar.append(b)}
   }
+
+  const socialCss=document.createElement('style');
+  socialCss.textContent='#mobFriendCodesV2{margin:14px 0;border-radius:22px}.mob-friend-code-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.mob-friend-code-head h2{margin:0 0 6px;font-size:18px}.mob-friend-code-head p{margin:0;color:#8a7987;font-size:12px;line-height:1.9}.mob-my-code,.mob-add-code{margin-top:14px}.mob-my-code label,.mob-add-code label{display:block;font-size:12px;font-weight:800;margin-bottom:7px}.mob-my-code>div,.mob-add-code>div{display:flex;gap:8px}.mob-my-code input,.mob-add-code input{min-width:0;flex:1;border:1px solid #efd9e6;border-radius:12px;padding:11px;background:#fff;color:#594555}.mob-code-status{font-size:11px;line-height:1.8;color:#9a6882;background:#fff4f8;border-radius:12px;padding:10px;margin:12px 0}.mob-code-friends{display:grid;gap:9px;margin-top:12px}.mob-code-friend{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #f1dce6;border-radius:14px;padding:11px;background:#fff}.mob-code-friend small{display:block;font-size:10px;color:#8b7a88;margin-top:3px;overflow-wrap:anywhere}.mob-code-actions{display:flex;gap:6px;flex-wrap:wrap}.mob-code-actions button{font-size:10px;padding:7px 9px}.mob-code-empty{font-size:12px;color:#8b7a88;line-height:1.8}.mob-social-modal{position:fixed;inset:0;z-index:100015;background:#24132299;display:grid;place-items:center;padding:16px}.mob-social-card{width:min(100%,380px);background:#fff;color:#594555;padding:22px;border-radius:22px;text-align:center;box-shadow:0 15px 45px #54304744}.mob-social-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}body.mob-dark .mob-code-friend,body.mob-dark .mob-social-card{background:#24202b;color:#f6edf5;border-color:#443847}body.mob-dark .mob-my-code input,body.mob-dark .mob-add-code input{background:#2e2835;color:#f6edf5;border-color:#514254}';
+  document.head.append(socialCss);
+
   function invite(item){
    let m=document.createElement('div');m.style.cssText='position:fixed;z-index:100002;inset:0;background:#24132299;display:grid;place-items:center;padding:20px';
    m.innerHTML='<div style="background:white;color:#584354;padding:22px;border-radius:22px;max-width:360px;text-align:center"><div style="font-size:40px">🏆🐱</div><h3>'+esc(item.fromName)+' بتتحداكي في المذاكرة!</h3><p>تقبلي تحدي الأسئلة؟</p><button id="mobAccept" class="mob-action primary">أقبل التحدي 💪</button><button id="mobDecline" class="mob-action">مش دلوقتي</button></div>';
@@ -108,7 +113,10 @@ async function collab(){
    for(const [k] of ev.changes.keys){
     const x=events.get(k);if(!x)continue;
     if(x.target===uid&&x.type==='challenge'&&x.status==='pending'&&!seen.has(k)){seen.add(k);invite(x)}
-    if(x.from===uid&&x.status==='accepted'&&!acceptedSeen.has(k)){acceptedSeen.add(k);duel(x.room,x.targetName||'صديقتك')}
+    if(x.from===uid&&x.type==='challenge'&&x.status==='accepted'&&!acceptedSeen.has(k)){acceptedSeen.add(k);duel(x.room,x.targetName||'صديقتك')}
+    if(x.target===uid&&x.type==='friend-request'&&x.status==='pending'&&!friendRequestSeen.has(k)){friendRequestSeen.add(k);showFriendRequest(x)}
+    if(x.from===uid&&x.type==='friend-request'&&x.status==='accepted'&&!acceptedFriendSeen.has(k)){acceptedFriendSeen.add(k);saveCodeFriend(x.target,x.targetName||'صديقتك','accepted');renderCodeFriends();socialStatus('صديقتك قبلت طلب الإضافة 💗')}
+    if(x.from===uid&&x.type==='friend-request'&&x.status==='declined'){socialStatus('طلب الصداقة اترفض؛ تقدري تبعتيه مرة تانية لاحقًا.')}
    }
   });
   let roomDoc=null,roomProvider=null,roomMap=null,roomPlayers=null,roomScores=null,roomAnswers=null,roomNext=null,roomTimer=null,activeRoomCode=null;
@@ -183,6 +191,84 @@ async function collab(){
    roomProvider.awareness.on('change',refresh);
    draw();
   }
+
+  const CODE_FRIENDS_KEY='mob_code_friends_v1';
+  const getCodeFriends=()=>{try{return JSON.parse(localStorage.getItem(CODE_FRIENDS_KEY)||'[]')}catch{return []}};
+  const setCodeFriends=items=>localStorage.setItem(CODE_FRIENDS_KEY,JSON.stringify(items));
+  const socialStatus=message=>{const el=$('#mobFriendCodeStatus');if(el)el.textContent=message};
+  function saveCodeFriend(code,friendName,status='accepted'){
+   const id=String(code||'').trim();if(!id||id===uid)return;
+   const rows=getCodeFriends(),at=rows.findIndex(x=>x.uid===id);
+   const row={uid:id,name:String(friendName||'صديقة').slice(0,30),status,updatedAt:Date.now()};
+   if(at>=0)rows[at]={...rows[at],...row};else rows.push(row);
+   setCodeFriends(rows);
+  }
+  function renderCodeFriends(){
+   const list=$('#mobFriendCodesList');if(!list)return;
+   const online=peers(),friends=getCodeFriends();
+   list.innerHTML=friends.length?friends.map(f=>{
+    const p=online.find(x=>x.uid===f.uid),isOnline=!!p;
+    const label=isOnline?'🟢 متصلة الآن':f.status==='pending'?'🕓 طلب الإضافة مُرسل':'⚪ غير متصلة';
+    return '<div class="mob-code-friend"><div><b>'+esc(p?.name||f.name||'صديقة')+'</b><small>'+label+' • كود: '+esc(f.uid)+'</small></div><div class="mob-code-actions"><button class="mob-action primary" data-code-challenge="'+esc(f.uid)+'" '+(!isOnline?'disabled':'')+'>تحدي 🏆</button><button class="mob-action" data-code-remove="'+esc(f.uid)+'">حذف</button></div></div>';
+   }).join(''):'<p class="mob-code-empty">لسه مفيش أصدقاء. خدي كود صديقتك وأضيفيه هنا، وهي هتستقبل طلب الإضافة.</p>';
+   list.querySelectorAll('[data-code-challenge]').forEach(button=>button.onclick=()=>{
+    const target=button.dataset.codeChallenge;
+    if(!peers().some(p=>p.uid===target)){socialStatus('صديقتك مش متصلة الآن. جربي لما تدخل.');return}
+    const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),room=Math.random().toString(36).slice(2,9).toUpperCase();
+    events.set(id,{id,type:'challenge',target,from:uid,fromName:name,room,status:'pending',createdAt:Date.now()});
+    socialStatus('اتبعث طلب التحدي لصديقتك. أول ما توافق، التحدي هيفتح عندكم تلقائيًا.');
+   });
+   list.querySelectorAll('[data-code-remove]').forEach(button=>button.onclick=()=>{
+    setCodeFriends(getCodeFriends().filter(x=>x.uid!==button.dataset.codeRemove));renderCodeFriends();socialStatus('اتحذف الصديق من قائمتك على الجهاز ده.');
+   });
+  }
+  function showFriendRequest(item){
+   let modal=document.createElement('div');modal.className='mob-social-modal';
+   modal.innerHTML='<div class="mob-social-card"><div style="font-size:38px">💌</div><h3>'+esc(item.fromName||'طالبة')+' بعتتلك طلب صداقة</h3><p>تضيفيها عندك وتظهروا لبعض في قائمة الأصدقاء؟</p><div class="mob-social-actions"><button id="mobFriendAccept" class="mob-action primary">قبول الطلب</button><button id="mobFriendDecline" class="mob-action">رفض</button></div></div>';
+   document.body.append(modal);
+   $('#mobFriendAccept').onclick=()=>{events.set(item.id,{...item,status:'accepted',targetName:name,acceptedAt:Date.now()});saveCodeFriend(item.from,item.fromName||'صديقة','accepted');renderCodeFriends();modal.remove();socialStatus('تم قبول طلب الصداقة. تقدري تبعتي تحدي دلوقتي 💗')};
+   $('#mobFriendDecline').onclick=()=>{events.set(item.id,{...item,status:'declined'});modal.remove();socialStatus('تم رفض طلب الصداقة.')};
+  }
+  function sendFriendRequest(friend){
+   if(friend.requestId||friend.status==='accepted')return;
+   const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+   events.set(id,{id,type:'friend-request',target:friend.uid,from:uid,fromName:name,status:'pending',createdAt:Date.now()});
+   const rows=getCodeFriends(),i=rows.findIndex(x=>x.uid===friend.uid);
+   if(i>=0){rows[i].requestId=id;rows[i].status='pending';rows[i].updatedAt=Date.now();setCodeFriends(rows)}
+   socialStatus('طلب الصداقة اتبعت. هيظهر عندك كصديق بعد ما توافق.');
+  }
+  function mountCodeFriends(){
+   const page=$('#view-friends');if(!page||$('#mobFriendCodesV2'))return;
+   ['friendCreateRoom','friendNameInput','friendStartQuiz','friendTimerStart'].forEach(id=>{const panel=$('#'+id)?.closest('.panel');if(panel)panel.style.display='none'});
+   const section=document.createElement('section');section.id='mobFriendCodesV2';section.className='panel mob-friend-code-panel';
+   section.innerHTML='<div class="mob-friend-code-head"><div><h2>أصحابك في المبصمجتية 💗</h2><p>ضيفي صاحبتك بكودها مرة واحدة، وبعدها تقدري تبعتي لها تحدي مباشر من غير ما تدخلوا غرفة يدويًا.</p></div><span class="mob-pill" id="mobFriendOnlineBadge">🟢 متصل</span></div><div class="mob-my-code"><label>كودك الدائم</label><div><input id="mobMyFriendCode" readonly><button id="mobCopyFriendCode" class="mob-action">نسخ الكود</button></div></div><div class="mob-add-code"><label for="mobFriendCodeInput">كود صديقتك</label><div><input id="mobFriendCodeInput" autocomplete="off" spellcheck="false" placeholder="الصقي كود صديقتك هنا"><button id="mobAddFriendByCode" class="mob-action primary">إضافة بالكود</button></div></div><p id="mobFriendCodeStatus" class="mob-code-status">كل واحدة تبعت كودها للتانية مرة واحدة، وبعد قبول الطلب هتظهروا في قائمة الأصدقاء.</p><div id="mobFriendCodesList" class="mob-code-friends"></div></section>';
+   const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',section);else page.prepend(section);
+   $('#mobMyFriendCode').value=uid;
+   $('#mobCopyFriendCode').onclick=async()=>{try{await navigator.clipboard.writeText(uid);socialStatus('اتنسخ كودك. ابعتيه لصديقتك 🌸')}catch{prompt('انسخي كودك وابعتيه لصديقتك:',uid)}};
+   $('#mobAddFriendByCode').onclick=()=>{
+    const code=$('#mobFriendCodeInput').value.trim();
+    if(!code){socialStatus('الصقي كود صديقتك الأول.');return}
+    if(code===uid){socialStatus('ده كودك إنتِ؛ اكتبي كود صديقتك.');return}
+    if(getCodeFriends().some(x=>x.uid===code)){socialStatus('الكود ده موجود عندك بالفعل.');return}
+    const profile=peers().find(p=>p.uid===code);
+    saveCodeFriend(code,profile?.name||'صديقة','waiting');
+    $('#mobFriendCodeInput').value='';
+    const friend=getCodeFriends().find(x=>x.uid===code);
+    if(profile)sendFriendRequest(friend);
+    else socialStatus('اتحفظ الكود. أول ما صديقتك تدخل أونلاين هيظهر عندك وتقدري تبعتي لها طلب الإضافة.');
+    renderCodeFriends();
+   };
+   renderCodeFriends();
+  }
+  function refreshWaitingFriendRequests(){
+   const online=peers(),rows=getCodeFriends();
+   rows.forEach(friend=>{if(friend.status==='waiting'&&online.some(p=>p.uid===friend.uid))sendFriendRequest(friend)});
+   renderCodeFriends();
+  }
+  provider.awareness.on('change',()=>{refreshWaitingFriendRequests()});
+  setTimeout(mountCodeFriends,100);
+  setTimeout(refreshWaitingFriendRequests,1200);
+
   window.__mobChallengeAction=(mode,code)=>{
    if(mode==='create'||mode==='join'){
     const c=String(code||'').trim().toUpperCase()||Math.random().toString(36).slice(2,8).toUpperCase();
@@ -218,6 +304,138 @@ async function collab(){
  }
 }
 
-function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();collab();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
+
+function platformFixes(){
+ const style=document.createElement('style');
+ style.textContent='#mobNotebook{margin:16px 0;border:1px solid #efdce6;border-radius:20px;padding:16px;background:#fff;box-shadow:0 10px 28px #9e668018}#mobNotebook textarea{display:block;width:100%;min-height:155px;resize:vertical;border:1px solid #edd8e4;border-radius:14px;padding:12px;font:inherit;font-size:13px;line-height:1.9;outline:none;background:#fffafd;color:#473b49}#mobNotebook .mob-notebook-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}#mobNotebook small{color:#8e7c8a;font-size:10px}body.mob-dark #mobNotebook{background:#24202b;border-color:#443847}body.mob-dark #mobNotebook textarea{background:#2e2835;color:#f6edf5;border-color:#514254}';
+ document.head.append(style);
+
+ function renderHostedPdfCards(){
+  const grid=$('#fileGrid');if(!grid||typeof FILES==='undefined')return;
+  grid.replaceChildren();
+  FILES.forEach(file=>{
+   const article=document.createElement('article');article.className='file-card';
+   const icon=document.createElement('div');icon.className='file-icon';icon.textContent=file[3]||'📄';
+   const body=document.createElement('div');body.style.minWidth='0';body.style.flex='1';
+   const title=document.createElement('h3');title.textContent=file[0];
+   const subtitle=document.createElement('p');subtitle.textContent=file[1];
+   const actions=document.createElement('div');actions.className='hero-actions';
+   const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='📖 فتح الملف بالقلم والملاحظات';
+   open.addEventListener('click',()=>openPdf(file[2],file[0]));
+   const external=document.createElement('a');external.className='btn secondary';external.href=file[2];external.target='_blank';external.rel='noopener';external.textContent='فتح في تبويب جديد';
+   actions.append(open,external);body.append(title,subtitle,actions);article.append(icon,body);grid.append(article);
+  });
+  window.renderFiles=renderHostedPdfCards;
+ }
+ function mountNotebook(){
+  const view=$('#view-files');if(!view||$('#mobNotebook'))return;
+  const box=document.createElement('section');box.id='mobNotebook';box.innerHTML='<div class="mob-notebook-top"><div><b>✏️ دفتر ملاحظات الأراضي</b><br><small>اكتبي أي ملاحظة أو تلخيص؛ الحفظ تلقائي على نفس الجهاز.</small></div><span id="mobNotebookState">محفوظ تلقائيًا</span></div><textarea id="mobNotebookText" placeholder="اكتبي ملاحظاتك هنا…"></textarea>';
+  const fileGrid=$('#fileGrid');if(fileGrid)fileGrid.insertAdjacentElement('beforebegin',box);else view.append(box);
+  const area=$('#mobNotebookText'),key='mob_general_notes_v1';area.value=localStorage.getItem(key)||'';
+  let saveTimer=null;area.addEventListener('input',()=>{clearTimeout(saveTimer);$('#mobNotebookState').textContent='جاري الحفظ…';saveTimer=setTimeout(()=>{localStorage.setItem(key,area.value);$('#mobNotebookState').textContent='اتحفظت ملاحظاتك ✓'},180)});
+ }
+ let saveStateTimer=null;
+ function saveAppState(){
+  try{
+   const active=document.querySelector('.view.active'),view=active?.id?.replace(/^view-/,'')||'home';
+   const state={view,scrollY:window.scrollY,updatedAt:Date.now()};
+   if(typeof videoUnit!=='undefined')state.videoUnit=videoUnit;
+   if(typeof scene!=='undefined')state.scene=scene;
+   localStorage.setItem('mob_app_last_state_v1',JSON.stringify(state));
+  }catch{}
+ }
+ const previousNavigate=window.navigate;
+ if(typeof previousNavigate==='function'&&!window.__mobSafeNavigation){
+  window.__mobSafeNavigation=true;
+  window.navigate=function(view){const result=previousNavigate(view);setTimeout(saveAppState,50);return result};
+ }
+ document.addEventListener('click',event=>{
+  const nav=event.target.closest('[data-view],[data-go]');
+  if(!nav)return;
+  const view=nav.dataset.view||nav.dataset.go;
+  if(!view||typeof window.navigate!=='function')return;
+  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();window.navigate(view);
+ },true);
+ window.addEventListener('scroll',()=>{clearTimeout(saveStateTimer);saveStateTimer=setTimeout(saveAppState,240)},{passive:true});
+ window.addEventListener('pagehide',saveAppState);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveAppState()});
+
+ let audioRequest=0,activeAudioUrl=null;
+ function clearPreparedAudio(){
+  const audio=$('#mobNarratedAudio');if(audio){audio.pause();audio.removeAttribute('src');audio.load()}
+  if(activeAudioUrl){URL.revokeObjectURL(activeAudioUrl);activeAudioUrl=null}
+ }
+ function showAudioStatus(message,isError=false){
+  const status=$('#mobSpeechStatus');if(status){status.textContent=message;status.style.color=isError?'#c34b6a':'#9a6b83'}
+ }
+ function sceneText(item){return [item.title,item.body,...(item.points||[]),item.recall||''].filter(Boolean).join('. ')}
+ function splitClientText(value,max=8200){
+  const text=String(value||'').trim(),parts=[];let start=0;
+  while(start<text.length){let end=Math.min(start+max,text.length);if(end<text.length){const cut=text.lastIndexOf(' ',end);if(cut>start+max*.6)end=cut}parts.push(text.slice(start,end));start=end}
+  return parts;
+ }
+ async function prepareNarration(fullLecture=false){
+  const token=++audioRequest;clearPreparedAudio();
+  const audio=$('#mobNarratedAudio');if(!audio){showAudioStatus('مشغل الصوت مش ظاهر. افتحي تبويب الفيديوهات مرة تانية.',true);return}
+  const list=scenes(videoUnit),text=fullLecture?list.map(sceneText).join('\n\n'):sceneText(list[scene]||list[0]);
+  if(!text.trim()){showAudioStatus('مفيش نص صوتي متاح للمشهد ده.',true);return}
+  showAudioStatus(fullLecture?'جاري تجهيز صوت المحاضرة كاملة…':'جاري تجهيز صوت المشهد…');
+  try{
+   const pieces=[];
+   for(const part of splitClientText(text)){
+    const response=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:part})});
+    if(!response.ok){let message='خدمة الصوت لم تستجب.';try{message=(await response.json()).error||message}catch{}throw new Error(message)}
+    pieces.push(await response.blob());if(token!==audioRequest)return;
+   }
+   const blob=new Blob(pieces,{type:'audio/mpeg'});if(!blob.size)throw new Error('خدمة الصوت رجعت ملفًا فارغًا.');
+   activeAudioUrl=URL.createObjectURL(blob);audio.src=activeAudioUrl;audio.load();audio.hidden=false;
+   audio.onended=()=>showAudioStatus('انتهى الصوت. تقدري تنتقلي للمشهد التالي أو تعيدي التشغيل.');
+   showAudioStatus('الصوت جاهز ✅ اضغطي ▶ في مشغل الصوت لبدء التشغيل، واستخدمي الشريط للتقديم والتأخير.');
+  }catch(error){if(token===audioRequest)showAudioStatus('تعذر تجهيز الصوت: '+String(error.message||error),true)}
+ }
+ function startVideo(unit){
+  if(typeof stopNarration==='function')try{stopNarration()}catch{}
+  videoUnit=Math.max(1,Math.min(UNITS.length,Number(unit)||1));scene=0;
+  window.navigate('videos');if(typeof drawScene==='function')drawScene();
+  $('#mobVideoPlayer')?.scrollIntoView({behavior:'smooth',block:'start'});prepareNarration(true);
+ }
+ function changeVideoScene(delta){
+  audioRequest++;clearPreparedAudio();const total=scenes(videoUnit).length||1;
+  scene=Math.max(0,Math.min(total-1,scene+delta));if(typeof drawScene==='function')drawScene();prepareNarration(false);
+ }
+ document.addEventListener('click',event=>{
+  const start=event.target.closest('[data-play-unit]');
+  if(start){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();startVideo(start.dataset.playUnit);return}
+  const prev=event.target.closest('#mobScenePrev');
+  if(prev){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();changeVideoScene(-1);return}
+  const next=event.target.closest('#mobSceneNext');
+  if(next){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();changeVideoScene(1);return}
+  const speak=event.target.closest('#mobSceneSpeak');
+  if(speak){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();prepareNarration(false);return}
+  const full=event.target.closest('#mobPlayFullAudio');
+  if(full){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();prepareNarration(true);return}
+  const stop=event.target.closest('#mobSceneStop');
+  if(stop){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();audioRequest++;clearPreparedAudio();showAudioStatus('تم إيقاف الصوت.');return}
+ },true);
+ window.mobOpenVideo=startVideo;
+ const oldRenderVideo=window.renderVideoLessons;
+ if(typeof oldRenderVideo==='function'&&!window.__mobVideoRenderWrapped){
+  window.__mobVideoRenderWrapped=true;
+  window.renderVideoLessons=function(){const result=oldRenderVideo();setTimeout(()=>{if($('#mobSpeechStatus'))showAudioStatus('اختاري «ابدئي الشرح» لتجهيز الصوت، وبعدها اضغطي ▶ في مشغل الصوت. الصوت لا يبدأ تلقائيًا حتى لا يمنعه متصفح الهاتف.')},0);return result};
+ }
+ renderHostedPdfCards();mountNotebook();
+ setTimeout(()=>{
+  try{
+   const saved=JSON.parse(localStorage.getItem('mob_app_last_state_v1')||'null');
+   if(saved?.view&&document.getElementById('view-'+saved.view)){
+    if(typeof window.navigate==='function')window.navigate(saved.view);
+    if(Number.isFinite(saved.videoUnit)&&typeof videoUnit!=='undefined'){videoUnit=saved.videoUnit;scene=Math.max(0,Number(saved.scene)||0);if(saved.view==='videos'&&typeof drawScene==='function')drawScene()}
+    window.scrollTo({top:Math.max(0,Number(saved.scrollY)||0),behavior:'instant'});
+   }
+  }catch{}
+ },1250);
+}
+
+function boot(){controls();fileReader();setupReader();window.mobOpenPdf=openPdf;quizDecor();collab();platformFixes();window.addEventListener('resize',()=>{if(pdfDoc&&$('#mobReader')?.classList.contains('open'))drawPage()});document.addEventListener('click',e=>{if(e.target.closest('#mobMarkDone'))setTimeout(()=>react('done','خلصتي المحاضرة! عاش يا بطلة 🎀'),100)},true)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,350));else setTimeout(boot,350);
 })();
