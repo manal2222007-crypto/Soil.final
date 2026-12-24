@@ -251,21 +251,22 @@ export default async function handler(req, res) {
       const duration = Math.max(5, Math.min(60, Number(body.duration) || 15));
       const questionCount = Math.max(5, Math.min(30, Number(body.questionCount) || 10));
       const id = 'g-' + crypto.randomUUID();
-      const event = { id, type: 'group-challenge', title, host: uid, hostName: user.name, status: 'open', duration, questionCount, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], createdAt: now };
+      const mode = body.mode === 'study' ? 'study' : 'challenge';
+      const event = { id, type: mode === 'study' ? 'study-room' : 'group-challenge', mode, title, host: uid, hostName: user.name, status: 'open', duration, questionCount, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], createdAt: now };
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
       return res.status(200).json({ ok: true, event });
     }
     if (action === 'group-list') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
-      const groups = rows.map(row => row.value).filter(value => value && value.type === 'group-challenge' && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
+      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
       return res.status(200).json({ ok: true, groups });
     }
     if (action === 'group-join') {
       const id = assertId(body.id);
       const base = PREFIX + '/group-challenges/' + id + '/meta';
       const event = await latestRecord(base);
-      if (!event || event.type !== 'group-challenge' || event.status !== 'open' || Number(event.endsAt) <= now) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو لم يعد متاحًا.' });
-      const participants = [...new Set([...(event.participants || []), uid])].slice(0,100);
+      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو لم يعد متاحًا.' });
+      const participants = [...new Set([...(event.participants || []), uid])];
       const next = { ...event, participants, updatedAt: now };
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, event: next });
@@ -273,7 +274,7 @@ export default async function handler(req, res) {
     if (action === 'group-state') {
       const id = assertId(body.id);
       const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || event.type !== 'group-challenge' || !(event.participants || []).includes(uid)) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid)) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
       const rows = await latestRecords(PREFIX + '/group-challenges/' + id + '/scores/');
       const scores = rows.map(row => row.value).filter(Boolean).sort((a,b)=>(b.points||0)-(a.points||0));
       const presenceRows = await latestRecords(PREFIX + '/presence/');
@@ -283,7 +284,51 @@ export default async function handler(req, res) {
         const profile = presence.get(participantUid);
         return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0 };
       });
-      return res.status(200).json({ ok: true, event, scores, participants, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
+      const testRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/');
+      const tests = await Promise.all(testRows.filter(row => row.path.endsWith('/meta')).map(async row => {
+        const answers = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/' + row.value.id + '/answers/');
+        return { ...row.value, answers: answers.map(item => item.value), mine: answers.some(item => item.value.uid === uid) };
+      }));
+      const messageRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/messages/');
+      const messages = messageRows.map(row => row.value).sort((a,b)=>a.createdAt-b.createdAt).slice(-30);
+      return res.status(200).json({ ok: true, event, scores, participants, tests, messages, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
+    }
+    if (action === 'group-message') {
+      const id = assertId(body.id), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      const message = String(body.message || '').replace(/[<>]/g, '').trim().slice(0, 240);
+      if (!message) return res.status(400).json({ error: 'اكتبي رسالة قصيرة.' });
+      const item = { id: 'm-' + crypto.randomUUID(), uid, name: user.name, message, createdAt: now };
+      await writeVersioned(PREFIX + '/group-challenges/' + id + '/messages/' + item.id, item, 1);
+      return res.status(200).json({ ok: true, message: item });
+    }
+    if (action === 'group-test-create') {
+      const id = assertId(body.id), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      const question = String(body.question || '').replace(/[<>]/g, '').trim().slice(0, 700);
+      const options = Array.isArray(body.options) ? body.options.slice(0, 6).map(x => String(x).replace(/[<>]/g, '').slice(0, 180)) : [];
+      const correctIndex = Number(body.correctIndex);
+      if (!question || options.length < 2 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) return res.status(400).json({ error: 'بيانات الاختبار غير مكتملة.' });
+      const test = { id: 't-' + crypto.randomUUID(), groupId: id, author: uid, authorName: user.name, question, options, correctIndex, explanation: String(body.explanation || '').replace(/[<>]/g, '').slice(0, 500), status: 'open', createdAt: now, endsAt: Math.min(Number(event.endsAt), now + 120000) };
+      await writeVersioned(PREFIX + '/group-challenges/' + id + '/tests/' + test.id + '/meta', test, 1);
+      return res.status(200).json({ ok: true, test });
+    }
+    if (action === 'group-test-answer') {
+      const id = assertId(body.id), testId = assertId(body.testId), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      const base = PREFIX + '/group-challenges/' + id + '/tests/' + testId;
+      const test = await latestRecord(base + '/meta');
+      if (!test || test.status !== 'open' || now > Number(test.endsAt) || test.author === uid) return res.status(409).json({ error: 'الاختبار لم يعد متاحًا لك.' });
+      const answerBase = base + '/answers/' + uid;
+      if (await latestRecord(answerBase)) return res.status(409).json({ error: 'إجابتك متسجلة بالفعل.' });
+      const selected = Number(body.selected);
+      if (!Number.isInteger(selected) || selected < 0 || selected >= test.options.length) return res.status(400).json({ error: 'الإجابة غير صالحة.' });
+      const correct = selected === test.correctIndex;
+      await writeVersioned(answerBase, { uid, name: user.name, selected, correct, createdAt: now }, 1);
+      const scoreBase = PREFIX + '/group-challenges/' + id + '/scores/' + uid;
+      const previous = await latestRecord(scoreBase) || { uid, name: user.name, points: 0, answered: 0, correct: 0 };
+      await writeVersioned(scoreBase, { ...previous, uid, name: user.name, points: Number(previous.points || 0) + (correct ? 2 : 0), answered: Number(previous.answered || 0) + 1, correct: Number(previous.correct || 0) + (correct ? 1 : 0), updatedAt: now }, 1);
+      return res.status(200).json({ ok: true, correct, explanation: test.explanation, correctIndex: test.correctIndex });
     }
     if (action === 'group-score') {
       const id = assertId(body.id);
