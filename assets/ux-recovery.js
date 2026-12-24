@@ -13,14 +13,17 @@ const avatar=CAT[Math.max(0,Math.min(CAT.length-1,Number(localStorage.getItem(ca
 function ensureVisible(){
  const home=$('#view-home'),views=[...document.querySelectorAll('.view')];
  if(!home)return;
+ const reader=$('#mobReader');
+ // A PDF overlay must never survive a fresh page load and cover the whole platform.
+ if(reader&&!document.body.dataset.mobReaderOpenedThisLoad){reader.classList.remove('open');reader.style.display='none';document.body.style.overflow='';}
  const active=views.find(v=>v.classList.contains('active'));
  if(!active||getComputedStyle(active).display==='none'){
   views.forEach(v=>v.classList.toggle('active',v===home));
   const title=$('#topTitle');if(title)title.textContent='الرئيسية';
  }
  const main=$('.main'),content=$('.content');
- if(main){main.style.display='block';main.style.minWidth='0'}
- if(content){content.style.display='block';content.style.visibility='visible'}
+ if(main){main.style.display='block';main.style.minWidth='0';main.style.visibility='visible'}
+ if(content){content.style.display='block';content.style.visibility='visible';content.style.opacity='1'}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureVisible,900));else setTimeout(ensureVisible,900);
 window.addEventListener('pageshow',()=>setTimeout(ensureVisible,150));
@@ -38,12 +41,13 @@ style.textContent=`
 .mob-inbox-actions{display:flex;gap:7px}.mob-inbox-actions button{font-size:11px}
 #mobInboxButton{position:relative}#mobInboxBadge{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:50%;background:#e85f94;color:white;font-size:10px;margin-right:4px}
 #mobProfileChip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f0d8e5;background:#fff;border-radius:999px;padding:6px 10px;color:#8f5574;font-size:11px;font-weight:800}
-#mobReader .reader-main{display:block!important;min-height:0!important}
-#mobReader .reader-stage{height:calc(100vh - 60px);width:100%;overflow:auto;justify-content:flex-start!important;align-items:flex-start!important;padding:8px!important;touch-action:pan-x pan-y}
-#mobReader .reader-page{margin:0 auto;max-width:none!important}
-#mobReader .reader-side{position:absolute;z-index:4;right:8px;top:62px;bottom:8px;width:min(310px,88vw);max-height:none!important;box-shadow:0 8px 28px #33223830;border-radius:14px}
+#mobReader .reader-main{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;width:100%!important}
+#mobReader .reader-stage{display:flex!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;width:100%!important;overflow:auto!important;justify-content:center!important;align-items:flex-start!important;padding:8px!important;touch-action:pan-x pan-y}
+#mobReader .reader-page{margin:0 auto!important;max-width:100%!important;flex:0 0 auto}
+#mobReader .reader-side{position:static!important;z-index:auto!important;width:100%!important;max-height:30vh!important;flex:0 0 auto!important;box-shadow:none!important;border-radius:0!important}
 #mobReader .reader-side.collapsed{display:none!important}
-@media(max-width:760px){#mobReader .reader-stage{height:calc(100dvh - 58px)}}
+#mobReader.open{display:flex!important}
+@media(max-width:760px){#mobReader .reader-stage{height:auto!important;min-height:0!important}}
 `;
 document.head.append(style);
 let seen=new Set(),busy=false,lastRows=[];
