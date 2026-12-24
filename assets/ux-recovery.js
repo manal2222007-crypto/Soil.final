@@ -48,14 +48,22 @@ style.textContent=`
 .mob-inbox-actions{display:flex;gap:7px}.mob-inbox-actions button{font-size:11px}
 #mobInboxButton{position:relative}#mobInboxBadge{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:50%;background:#e85f94;color:white;font-size:10px;margin-right:4px}
 #mobProfileChip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f0d8e5;background:#fff;border-radius:999px;padding:6px 10px;color:#8f5574;font-size:11px;font-weight:800}
-/* Keep the PDF reader's original responsive grid. The previous forced flex-column
-   override collapsed the page canvas on some mobile viewport sizes. */
+/* Keep the reader shell as a vertical flex container, but its content area
+   MUST remain a CSS grid. A flex-column override here collapses the PDF canvas. */
 #mobReader:not(.open){display:none!important;visibility:hidden!important;pointer-events:none!important}
-#mobReader.open{display:flex!important;visibility:visible!important;pointer-events:auto!important}
-#mobReader .reader-main{min-height:0;flex:1;overflow:hidden}
-#mobReader .reader-stage{min-width:0;min-height:0;width:100%;height:100%;overflow:auto}
-#mobReader .reader-page{flex:0 0 auto}
+#mobReader.open{display:flex!important;flex-direction:column!important;visibility:visible!important;pointer-events:auto!important}
+#mobReader .reader-main{display:grid!important;grid-template-columns:minmax(0,1fr) 245px;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;flex:1 1 0;overflow:hidden}
+#mobReader .reader-stage{display:flex;min-width:0;min-height:0;width:auto;height:auto;overflow:auto;justify-content:center;align-items:flex-start}
+#mobReader .reader-page{flex:0 0 auto;max-width:100%}
 #mobReader .reader-side.collapsed{display:none!important}
+@media(max-width:760px){
+ #mobReader .reader-main{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto!important}
+ #mobReader .reader-side{max-height:34vh;min-height:0;overflow:auto;border-right:0;border-top:1px solid #eadce5}
+}
+@media(orientation:landscape) and (max-width:900px){
+ #mobReader .reader-main{grid-template-columns:minmax(0,1fr) 245px!important;grid-template-rows:minmax(0,1fr)!important}
+ #mobReader .reader-side{max-height:none;border-top:0;border-right:1px solid #eadce5}
+}
 `;
 document.head.append(style);
 const notifyStyle=document.createElement('style');notifyStyle.textContent=`
