@@ -339,8 +339,7 @@ function platformFixes(){
   try{
    const active=document.querySelector('.view.active'),view=active?.id?.replace(/^view-/,'')||'home';
    const state={view,scrollY:window.scrollY,updatedAt:Date.now()};
-   if(typeof videoUnit!=='undefined')state.videoUnit=videoUnit;
-   if(typeof scene!=='undefined')state.scene=scene;
+   const videoState=window.__mobVideoController?.state();if(videoState){state.videoUnit=videoState.unit;state.scene=videoState.scene;}
    localStorage.setItem('mob_app_last_state_v1',JSON.stringify(state));
   }catch{}
  }
@@ -377,7 +376,7 @@ function platformFixes(){
  async function prepareNarration(fullLecture=false){
   const token=++audioRequest;clearPreparedAudio();
   const audio=$('#mobNarratedAudio');if(!audio){showAudioStatus('مشغل الصوت مش ظاهر. افتحي تبويب الفيديوهات مرة تانية.',true);return}
-  const list=scenes(videoUnit),text=fullLecture?list.map(sceneText).join('\n\n'):sceneText(list[scene]||list[0]);
+  const controller=window.__mobVideoController;if(!controller){showAudioStatus('مشغل المحاضرات لم يجهز بعد. أعيدي تحميل الصفحة.',true);return}const text=controller.text(fullLecture);
   if(!text.trim()){showAudioStatus('مفيش نص صوتي متاح للمشهد ده.',true);return}
   showAudioStatus(fullLecture?'جاري تجهيز صوت المحاضرة كاملة…':'جاري تجهيز صوت المشهد…');
   try{
@@ -394,14 +393,13 @@ function platformFixes(){
   }catch(error){if(token===audioRequest)showAudioStatus('تعذر تجهيز الصوت: '+String(error.message||error),true)}
  }
  function startVideo(unit){
-  if(typeof stopNarration==='function')try{stopNarration()}catch{}
-  videoUnit=Math.max(1,Math.min(UNITS.length,Number(unit)||1));scene=0;
-  window.navigate('videos');if(typeof drawScene==='function')drawScene();
-  $('#mobVideoPlayer')?.scrollIntoView({behavior:'smooth',block:'start'});prepareNarration(true);
+  window.navigate('videos');const controller=window.__mobVideoController;
+  if(!controller){showAudioStatus('مشغل المحاضرات لم يجهز بعد. أعيدي تحميل الصفحة.',true);return}
+  controller.start(unit);$('#mobVideoPlayer')?.scrollIntoView({behavior:'smooth',block:'start'});prepareNarration(true);
  }
  function changeVideoScene(delta){
-  audioRequest++;clearPreparedAudio();const total=scenes(videoUnit).length||1;
-  scene=Math.max(0,Math.min(total-1,scene+delta));if(typeof drawScene==='function')drawScene();prepareNarration(false);
+  audioRequest++;clearPreparedAudio();const controller=window.__mobVideoController;if(!controller)return;
+  controller.move(delta);prepareNarration(false);
  }
  document.addEventListener('click',event=>{
   const start=event.target.closest('[data-play-unit]');
@@ -409,7 +407,7 @@ function platformFixes(){
   const notesButton=event.target.closest('[data-video-notes]');
   if(notesButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();window.navigate('lessons');if(typeof showLesson==='function')showLesson(Number(notesButton.dataset.videoNotes));return}
   const downloadButton=event.target.closest('#mobDownloadScript');
-  if(downloadButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const list=scenes(videoUnit),txt=list.map((x,i)=>(i+1)+'. '+x.title+'\n'+x.body+'\n'+(x.points||[]).join('\n')+'\n'+(x.recall||'')).join('\n\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.download='المبصمجتية-نص-محاضرة-'+videoUnit+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return}
+  if(downloadButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const controller=window.__mobVideoController,txt=controller?controller.text(true):'تعذر الحصول على نص المحاضرة.';const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.download='المبصمجتية-نص-محاضرة-'+videoUnit+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return}
   const prev=event.target.closest('#mobScenePrev');
   if(prev){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();changeVideoScene(-1);return}
   const next=event.target.closest('#mobSceneNext');
@@ -433,7 +431,7 @@ function platformFixes(){
    const saved=JSON.parse(localStorage.getItem('mob_app_last_state_v1')||'null');
    if(saved?.view&&document.getElementById('view-'+saved.view)){
     if(typeof window.navigate==='function')window.navigate(saved.view);
-    if(Number.isFinite(saved.videoUnit)&&typeof videoUnit!=='undefined'){videoUnit=saved.videoUnit;scene=Math.max(0,Number(saved.scene)||0);if(saved.view==='videos'&&typeof drawScene==='function')drawScene()}
+    if(Number.isFinite(saved.videoUnit)&&window.__mobVideoController)window.__mobVideoController.restore(saved.videoUnit,saved.scene);
     window.scrollTo({top:Math.max(0,Number(saved.scrollY)||0),behavior:'instant'});
    }
   }catch{}
