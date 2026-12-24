@@ -8,7 +8,7 @@ export default async function handler(req,res){
   const items=[];let cursor;
   for(let i=0;i<5;i++){
    const page=await list({limit:1000,cursor,token});
-   items.push(...page.blobs.map(b=>({pathname:b.pathname,url:b.url,size:b.size,uploadedAt:b.uploadedAt})));
+   items.push(...page.blobs.filter(b=>b.pathname.startsWith('soil/')).map(b=>({pathname:b.pathname,url:b.url,size:b.size,uploadedAt:b.uploadedAt})));
    if(!page.hasMore||!page.cursor)break;cursor=page.cursor;
   }
   return res.status(200).json({ok:true,count:items.length,files:items});
