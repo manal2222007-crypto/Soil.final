@@ -190,8 +190,13 @@ export default async function handler(req, res) {
     if (action === 'friend-request') {
       const target = String(body.target || '');
       if (!validUid(target) || target === uid) return res.status(400).json({ error: 'اكتبي كود صديقة صحيح.' });
+      const targetProfile = await latestRecord(PREFIX + '/users/' + target);
+      if (!targetProfile) return res.status(404).json({ error: 'كود الصديقة غير مسجل. خليها تفتح المنصة مرة وتبعتلك كودها.' });
+      const existing = await latestRecords(PREFIX + '/friend-requests/');
+      const prior = existing.map(row => row.value).find(item => item.status === 'pending' && ((item.from === uid && item.to === target) || (item.from === target && item.to === uid)));
+      if (prior) return res.status(200).json({ ok: true, event: prior, alreadyPending: true });
       const id = 'f-' + crypto.randomUUID();
-      const event = { id, type: 'friend-request', from: uid, fromName: user.name, to: target, status: 'pending', createdAt: now };
+      const event = { id, type: 'friend-request', from: uid, fromName: user.name, to: target, targetName: targetProfile.name || 'صديقة', status: 'pending', createdAt: now };
       await writeVersioned(PREFIX + '/friend-requests/' + id, event, 1);
       return res.status(200).json({ ok: true, event });
     }
@@ -209,10 +214,14 @@ export default async function handler(req, res) {
     if (action === 'challenge-create') {
       const target = String(body.target || '');
       if (!validUid(target) || target === uid) return res.status(400).json({ error: 'كود الصديقة غير صالح.' });
-      const targetProfile = await latestRecord(PREFIX + '/presence/' + target);
-      if (!targetProfile || now - Number(targetProfile.lastSeen || 0) > 45_000) {
-        return res.status(409).json({ error: 'صديقتك مش متصلة دلوقتي. جربي لما تدخل.' });
-      }
+      const friendRows = await latestRecords(PREFIX + '/friend-requests/');
+      const isFriend = friendRows.some(row => {
+        const item = row.value;
+        return item.status === 'accepted' && ((item.from === uid && item.to === target) || (item.from === target && item.to === uid));
+      });
+      if (!isFriend) return res.status(403).json({ error: 'لازم طلب الصداقة يتقبل الأول.' });
+      const targetProfile = await latestRecord(PREFIX + '/users/' + target);
+      if (!targetProfile) return res.status(404).json({ error: 'حساب الصديقة غير موجود.' });
       const id = 'c-' + crypto.randomUUID();
       const event = { id, type: 'challenge', from: uid, fromName: user.name, target, targetName: targetProfile.name, status: 'pending', questionCount: 10, createdAt: now };
       await writeVersioned(PREFIX + '/challenges/' + id + '/meta', event, 1);
@@ -256,24 +265,45 @@ export default async function handler(req, res) {
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
       return res.status(200).json({ ok: true, event });
     }
+    if (action === 'friend-study-create') {
+      const target = String(body.target || '');
+      if (!validUid(target) || target === uid) return res.status(400).json({ error: 'كود الصديقة غير صالح.' });
+      const friendRows = await latestRecords(PREFIX + '/friend-requests/');
+      const isFriend = friendRows.some(row => {
+        const item = row.value;
+        return item.status === 'accepted' && ((item.from === uid && item.to === target) || (item.from === target && item.to === uid));
+      });
+      if (!isFriend) return res.status(403).json({ error: 'لازم تكونوا أصدقاء الأول.' });
+      const targetProfile = await latestRecord(PREFIX + '/users/' + target);
+      if (!targetProfile) return res.status(404).json({ error: 'حساب الصديقة غير موجود.' });
+      const duration = Math.max(5, Math.min(60, Number(body.duration) || 25));
+      const id = 'g-' + crypto.randomUUID();
+      const event = { id, type: 'study-room', mode: 'study', title: cleanName(body.title || 'مذاكرة ثنائية'), host: uid, hostName: user.name, status: 'open', duration, questionCount: 30, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], invited: [target], private: true, createdAt: now };
+      await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
+      return res.status(200).json({ ok: true, event });
+    }
     if (action === 'group-list') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
-      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
+      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now && (value.private !== true || (value.participants || []).includes(uid) || (value.invited || []).includes(uid))).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
       return res.status(200).json({ ok: true, groups });
     }
     if (action === 'group-inbox') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
-      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && (value.participants || []).includes(uid) && Number(value.endsAt) > now).slice(0,30);
+      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && ((value.participants || []).includes(uid) || (value.invited || []).includes(uid)) && Number(value.endsAt) > now).slice(0,30);
       const notifications = [];
       for (const group of groups) {
+        if ((group.invited || []).includes(uid) && !(group.participants || []).includes(uid)) {
+          notifications.push({ id: 'invite-' + group.id, kind: 'invite', groupId: group.id, groupTitle: group.title, authorName: group.hostName || 'صديقة', createdAt: group.createdAt || now });
+        }
+        if (!(group.participants || []).includes(uid)) continue;
         const [testRows, examRows] = await Promise.all([
           latestRecords(PREFIX + '/group-challenges/' + group.id + '/tests/'),
           latestRecords(PREFIX + '/group-challenges/' + group.id + '/exams/')
         ]);
-        for (const row of testRows.filter(item => item.path.endsWith('/meta') && item.value.author !== uid && now - Number(item.value.createdAt || 0) < 2 * 60 * 60_000)) {
+        for (const row of testRows.filter(item => item.path.includes('/meta/') && item.value.author !== uid && now - Number(item.value.createdAt || 0) < 2 * 60 * 60_000)) {
           notifications.push({ id: row.value.id, kind: 'question', groupId: group.id, groupTitle: group.title, authorName: row.value.authorName, question: row.value.question, createdAt: row.value.createdAt });
         }
-        for (const row of examRows.filter(item => item.path.endsWith('/meta') && item.value.author !== uid && now - Number(item.value.createdAt || 0) < 2 * 60 * 60_000)) {
+        for (const row of examRows.filter(item => item.path.includes('/meta/') && item.value.author !== uid && now - Number(item.value.createdAt || 0) < 2 * 60 * 60_000)) {
           notifications.push({ id: row.value.id, kind: 'exam', groupId: group.id, groupTitle: group.title, authorName: row.value.authorName, createdAt: row.value.createdAt, questionCount: (row.value.questions || []).length });
         }
       }
@@ -284,7 +314,7 @@ export default async function handler(req, res) {
       const id = assertId(body.id);
       const base = PREFIX + '/group-challenges/' + id + '/meta';
       const event = await latestRecord(base);
-      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو لم يعد متاحًا.' });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now || (event.private === true && !(event.invited || []).includes(uid) && !(event.participants || []).includes(uid))) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو الدعوة مش موجهة لحسابك.' });
       const participants = [...new Set([...(event.participants || []), uid])];
       const next = { ...event, participants, updatedAt: now };
       await writeVersioned(base, next, 1);
@@ -397,6 +427,17 @@ export default async function handler(req, res) {
       const previous = await latestRecord(scoreBase) || { uid, name: user.name, points: 0, answered: 0, correct: 0 };
       await writeVersioned(scoreBase, { ...previous, uid, name: user.name, points: Number(previous.points || 0) + earned, answered: Number(previous.answered || 0) + total, correct: Number(previous.correct || 0) + correct, updatedAt: now }, 1);
       return res.status(200).json({ ok: true, correct, total, bonus, earned, details });
+    }
+    if (action === 'group-milestone') {
+      const id = assertId(body.id);
+      const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
+      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
+      const base = PREFIX + '/group-challenges/' + id + '/scores/' + uid;
+      const previous = await latestRecord(base) || { uid, name: user.name, points: 0, answered: 0, correct: 0, lastMilestoneAt: 0 };
+      if (now - Number(previous.lastMilestoneAt || 0) < 10 * 60_000) return res.status(409).json({ error: 'مكافأة الالتزام بتتحسب مرة كل 10 دقائق.' });
+      const next = { ...previous, uid, name: user.name, points: Number(previous.points || 0) + 5, lastMilestoneAt: now, updatedAt: now };
+      await writeVersioned(base, next, 1);
+      return res.status(200).json({ ok: true, points: next.points, earned: 5 });
     }
     if (action === 'group-score') {
       const id = assertId(body.id);
