@@ -304,13 +304,13 @@ export default async function handler(req, res) {
         return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0 };
       });
       const testRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/');
-      const tests = await Promise.all(testRows.filter(row => row.path.endsWith('/meta')).map(async row => {
+      const tests = await Promise.all(testRows.filter(row => row.path.includes('/meta/')).map(async row => {
         const answers = await latestRecords(PREFIX + '/group-challenges/' + id + '/tests/' + row.value.id + '/answers/');
         const { correctIndex, explanation, ...safeTest } = row.value;
         return { ...safeTest, answers: answers.map(item => item.value), mine: answers.some(item => item.value.uid === uid) };
       }));
       const examRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/exams/');
-      const exams = await Promise.all(examRows.filter(row => row.path.endsWith('/meta')).map(async row => {
+      const exams = await Promise.all(examRows.filter(row => row.path.includes('/meta/')).map(async row => {
         const answers = await latestRecords(PREFIX + '/group-challenges/' + id + '/exams/' + row.value.id + '/answers/');
         const { questions, ...meta } = row.value;
         return { ...meta, questionCount: Array.isArray(questions) ? questions.length : 0,
