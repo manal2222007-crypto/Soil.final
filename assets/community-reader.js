@@ -709,14 +709,14 @@ function socialApiLayer(){
   if(heartbeatBusy||document.visibilityState==='hidden')return;
   heartbeatBusy=true;
   try{await api('heartbeat')}
-  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ الاتصال غير متاح مؤقتًا';console.warn('Social heartbeat:',error.message)}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ '+String(error.message||'الاتصال غير متاح').slice(0,92);console.warn('Social heartbeat:',error.message)}
   finally{heartbeatBusy=false}
  }
  async function pollSnapshot(){
   if(pollBusy||document.visibilityState==='hidden')return;
   pollBusy=true;
   try{const result=await api('snapshot');renderSnapshot(result)}
-  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ تعذر تحديث العدد';console.warn('Social poll:',error.message)}
+  catch(error){const badge=$('#mobOnlineCount');if(badge)badge.textContent='⚠️ '+String(error.message||'تعذر تحديث العدد').slice(0,92);console.warn('Social poll:',error.message)}
   finally{pollBusy=false}
  }
  function mountSocialBar(){
@@ -745,8 +745,8 @@ function socialApiLayer(){
  };
  mountSocialBar();mountFriendsPanel();mountNotificationBell();
  heartbeat().then(pollSnapshot);
- const heartbeatTimer=setInterval(heartbeat,18_000);
- const pollTimer=setInterval(pollSnapshot,5_500);
+ const heartbeatTimer=setInterval(heartbeat,60_000);
+ const pollTimer=setInterval(pollSnapshot,30_000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){heartbeat();pollSnapshot()}});
  window.addEventListener('pagehide',()=>{clearInterval(heartbeatTimer);clearInterval(pollTimer);if(challengeTimer)clearInterval(challengeTimer)});
 }
