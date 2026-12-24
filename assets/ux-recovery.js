@@ -41,13 +41,10 @@ style.textContent=`
 .mob-inbox-actions{display:flex;gap:7px}.mob-inbox-actions button{font-size:11px}
 #mobInboxButton{position:relative}#mobInboxBadge{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:50%;background:#e85f94;color:white;font-size:10px;margin-right:4px}
 #mobProfileChip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f0d8e5;background:#fff;border-radius:999px;padding:6px 10px;color:#8f5574;font-size:11px;font-weight:800}
-#mobReader .reader-main{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;width:100%!important}
-#mobReader .reader-stage{display:flex!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;width:100%!important;overflow:auto!important;justify-content:center!important;align-items:flex-start!important;padding:8px!important;touch-action:pan-x pan-y}
-#mobReader .reader-page{margin:0 auto!important;max-width:100%!important;flex:0 0 auto}
-#mobReader .reader-side{position:static!important;z-index:auto!important;width:100%!important;max-height:30vh!important;flex:0 0 auto!important;box-shadow:none!important;border-radius:0!important}
+/* Keep the PDF reader's original responsive grid. The previous forced flex-column
+   override collapsed the page canvas on some mobile viewport sizes. */
 #mobReader .reader-side.collapsed{display:none!important}
 #mobReader.open{display:flex!important}
-@media(max-width:760px){#mobReader .reader-stage{height:auto!important;min-height:0!important}}
 `;
 document.head.append(style);
 let seen=new Set(),busy=false,lastRows=[];
