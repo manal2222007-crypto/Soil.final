@@ -47,43 +47,48 @@ style.textContent=`
 #mobReader.open{display:flex!important}
 `;
 document.head.append(style);
+const notifyStyle=document.createElement('style');notifyStyle.textContent=`
+#mobInboxDropdown{position:fixed;z-index:100070;top:62px;right:12px;width:min(92vw,390px);max-height:70vh;overflow:auto;background:#fff;border:1px solid #efd8e5;border-radius:18px;box-shadow:0 14px 42px #55304430;padding:14px;display:none}
+#mobInboxDropdown.open{display:block}#mobInboxDropdown h3{margin:0 0 10px;color:#a84e79;font-size:14px}
+#mobChallengePopup{position:fixed;z-index:100090;bottom:18px;right:14px;left:14px;max-width:440px;margin:auto;background:#fff;border:2px solid #e9b3cc;border-radius:20px;box-shadow:0 14px 42px #55304435;padding:13px;display:none}
+#mobChallengePopup.show{display:flex;gap:10px;align-items:center}
+#mobChallengePopup .cat{font-size:42px;flex-shrink:0}#mobChallengePopup .copy{flex:1;min-width:0;font-size:12px;line-height:1.8}
+`;document.head.append(notifyStyle);
+
 let seen=new Set(),busy=false,lastRows=[];
 function getIdentity(){return{uid:localStorage.getItem('mob_uid')||'',authKey:localStorage.getItem('mob_uid_secret')||'',name:localStorage.getItem('mob_name')||'مذاكر'}}
 async function call(action,extra={}){const identity=getIdentity();const r=await fetch('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({...identity,action,...extra})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'تعذر تحديث الطلبات');return data}
 function addInbox(){
- const bar=$('#mobCommunityBar')||$('.topbar');if(bar&&!$('#mobInboxButton')){
-  const b=document.createElement('button');b.id='mobInboxButton';b.className='mob-action';b.type='button';b.innerHTML='🔔 الطلبات <span id="mobInboxBadge">0</span>';
-  b.onclick=()=>{if(typeof window.navigate==='function')window.navigate('friends');$('#mobRequestsPanel')?.scrollIntoView({behavior:'smooth',block:'start'})};bar.append(b);
+ const bar=$('.topbar');if(bar&&!$('#mobInboxButton')){
+  const b=document.createElement('button');b.id='mobInboxButton';b.className='mob-action';b.type='button';b.innerHTML='🔔 الإشعارات <span id="mobInboxBadge">0</span>';
+  b.onclick=()=>$('#mobInboxDropdown')?.classList.toggle('open');bar.append(b);
  }
- const head=$('.top-actions');if(head&&!$('#mobProfileChip')){
-  const chip=document.createElement('button');chip.id='mobProfileChip';chip.type='button';chip.title='اضغطي لتعديل اسمك الثابت';chip.innerHTML='<span style="font-size:18px">'+avatar+'</span><span></span>';chip.querySelector('span:last-child').textContent=localStorage.getItem('mob_name')||'مذاكر';chip.addEventListener('click',()=>{const next=prompt('اكتبي الاسم اللي هيظهر لصديقاتك:',localStorage.getItem('mob_name')||'مذاكر');if(next===null)return;const clean=next.trim().slice(0,28);if(!clean)return;localStorage.setItem('mob_name',clean);const label=chip.querySelector('span:last-child');if(label)label.textContent=clean;window.__mobSetDisplayName?.(clean)});head.prepend(chip);
- }
- const page=$('#view-friends');if(page&&!$('#mobRequestsPanel')){
-  const panel=document.createElement('section');panel.id='mobRequestsPanel';panel.innerHTML='<h3>🔔 طلبات الصداقة والتحديات</h3><div id="mobInboxRows"><p class="empty">جاري تحميل الطلبات…</p></div><div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="mob-action" id="mobEnableNotifications">تفعيل إشعارات الجهاز</button><small style="color:#907f8d">الإشعارات تحتاج سماحًا منك من المتصفح.</small></div>';
-  const sub=page.querySelector('.page-sub');if(sub)sub.insertAdjacentElement('afterend',panel);else page.prepend(panel);
-  panel.addEventListener('click',async e=>{
-   const btn=e.target.closest('[data-inbox-action]');if(!btn)return;
-   const action=btn.dataset.inboxAction,id=btn.dataset.id,type=btn.dataset.type;btn.disabled=true;
-   try{await call(type==='friend'?'friend-resolve':'challenge-resolve',{id,status:action==='accept'?'accepted':'declined'});
-    if(type==='friend'&&action==='accept'){
-     const rows=JSON.parse(localStorage.getItem('mob_code_friends_v1')||'[]'),event=lastRows.find(x=>x.id===id);
-     if(event&&event.from){const old=rows.find(x=>x.uid===event.from);const row={uid:event.from,name:event.fromName||'صديقة',status:'accepted',updatedAt:Date.now()};if(old)Object.assign(old,row);else rows.push(row);localStorage.setItem('mob_code_friends_v1',JSON.stringify(rows))}
-    }
-    await refresh();if(action==='accept'&&type==='challenge')setTimeout(refresh,1500);
-   }catch(err){btn.disabled=false;const out=$('#mobFriendCodeStatus');if(out)out.textContent=err.message}
-  });
-  $('#mobEnableNotifications').onclick=async()=>{if(!('Notification'in window)){alert('المتصفح لا يدعم إشعارات الجهاز.');return}const p=await Notification.requestPermission();$('#mobEnableNotifications').textContent=p==='granted'?'الإشعارات مفعّلة ✓':'لم يتم السماح بالإشعارات'};
- }
+ if(!$('#mobInboxDropdown')){const d=document.createElement('section');d.id='mobInboxDropdown';d.innerHTML='<h3>🔔 طلبات الصداقة والتحديات</h3><div id="mobInboxRows"><p class="empty">جاري تحميل الطلبات…</p></div>';document.body.append(d)}
+ if(!$('#mobChallengePopup')){const p=document.createElement('div');p.id='mobChallengePopup';p.innerHTML='<span class="cat">🐱</span><div class="copy"><b id="mobChallengeText">حد بيتحداكي!</b><div style="display:flex;gap:6px;margin-top:7px"><button class="mob-action primary" id="mobChallengeAccept">أوافق</button><button class="mob-action" id="mobChallengeDecline">مش دلوقتي</button></div></div>';document.body.append(p)}
+ document.addEventListener('click',e=>{if(!e.target.closest('#mobInboxDropdown,#mobInboxButton'))$('#mobInboxDropdown')?.classList.remove('open')});
+ document.body.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-inbox-action]');if(!b)return;
+  const action=b.dataset.inboxAction,id=b.dataset.id,type=b.dataset.type;b.disabled=true;
+  try{await call(type==='friend'?'friend-resolve':'challenge-resolve',{id,status:action==='accept'?'accepted':'declined'});$('#mobChallengePopup')?.classList.remove('show');await refresh()}catch(err){b.disabled=false;alert(err.message)}
+ });
+ const accept=$('#mobChallengeAccept'),decline=$('#mobChallengeDecline');
+ if(accept)accept.onclick=()=>resolvePopup('accepted');if(decline)decline.onclick=()=>resolvePopup('declined');
 }
+let activePopupId=null;
+async function resolvePopup(status){if(!activePopupId)return;try{await call('challenge-resolve',{id:activePopupId,status});activePopupId=null;$('#mobChallengePopup')?.classList.remove('show');await refresh()}catch(e){alert(e.message)}}
 function render(events){
  lastRows=events;
- const incoming=events.filter(x=>(x.to===getIdentity().uid&&x.type==='friend-request'&&x.status==='pending')||(x.target===getIdentity().uid&&x.type==='challenge'&&x.status==='pending'));
+ const uid=getIdentity().uid;
+ const incoming=events.filter(x=>(x.to===uid&&x.type==='friend-request'&&x.status==='pending')||(x.target===uid&&x.type==='challenge'&&x.status==='pending'));
  const badge=$('#mobInboxBadge');if(badge)badge.textContent=String(incoming.length);
- const box=$('#mobInboxRows');if(!box)return;
- box.innerHTML=incoming.length?incoming.map(x=>{
-  const friend=x.type==='friend-request',kind=friend?'friend':'challenge',from=x.fromName||'مذاكر',label=friend?'طلب إضافة صداقة':'دعوة تحدي مذاكرة 🏆';
-  return '<div class="mob-inbox-row"><div><b>'+catFor(x.from)+' '+esc(from)+'</b><small>'+esc(label)+'</small></div><div class="mob-inbox-actions"><button class="mob-action primary" data-inbox-action="accept" data-id="'+x.id+'" data-type="'+kind+'">موافقة</button><button class="mob-action" data-inbox-action="decline" data-id="'+x.id+'" data-type="'+kind+'">رفض</button></div></div>'
- }).join(''):'<p class="empty">مفيش طلبات جديدة حاليًا. أول ما حد يبعتلك طلب أو يتحداكي هيظهر هنا 💗</p>';
+ const box=$('#mobInboxRows');if(box)box.innerHTML=incoming.length?incoming.map(x=>{
+  const friend=x.type==='friend-request',kind=friend?'friend':'challenge',from=x.fromName||'مذاكر',label=friend?'بعتتلك طلب صداقة':'بيتحداكي في تحدي';
+  return '<div class="mob-inbox-row"><div><b>'+catFor(x.from)+' '+esc(from)+'</b><small>'+label+'</small></div><div class="mob-inbox-actions"><button class="mob-action primary" data-inbox-action="accept" data-id="'+x.id+'" data-type="'+kind+'">موافقة</button><button class="mob-action" data-inbox-action="decline" data-id="'+x.id+'" data-type="'+kind+'">رفض</button></div></div>'
+ }).join(''):'<p class="empty">مفيش طلبات جديدة حاليًا 💗</p>';
+ const challenge=incoming.find(x=>x.type==='challenge');
+ const popup=$('#mobChallengePopup');
+ if(challenge&&popup){activePopupId=challenge.id;$('#mobChallengeText').textContent=(challenge.fromName||'صديقة')+' بتتحداكي! تقبلي التحدي؟';popup.classList.add('show')}
+ else if(!challenge&&popup){activePopupId=null;popup.classList.remove('show')}
 }
 async function refresh(){
  if(busy||document.visibilityState==='hidden')return;busy=true;
