@@ -40,6 +40,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 #view-friends .friend-option{display:block;width:100%;text-align:right;margin:7px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 #view-friends .friend-option:disabled{opacity:.75}
 #view-essays > .panel,#view-essays > #essayList{display:none!important}\n</style>
+<style id="mob-device-compat">
+html,body{width:100%;min-height:100%;overflow-x:hidden}body{min-width:320px}.app{min-height:100svh}.main,.content{min-width:0;width:100%}.content{max-width:1250px;margin-inline:auto}img,video,iframe,canvas,svg{max-width:100%}button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{max-width:100%}
+@media(max-width:850px){.topbar{position:sticky;top:0;z-index:30}.content{padding-inline:clamp(10px,3vw,18px)}.hero,.panel,.lesson-detail,.quiz-card{min-width:0}.mobile-bottom{padding-bottom:calc(8px + env(safe-area-inset-bottom));padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}
+@media(min-width:851px) and (max-width:1100px){.content{padding-inline:20px}.app{grid-template-columns:210px minmax(0,1fr)}}
+@media(min-width:1400px){.content{max-width:1320px;padding-inline:36px}}
+@media(max-width:480px){.topbar .top-actions{gap:5px}.topbar .btn{padding:8px 10px}.hero{border-radius:20px}.stat{min-width:0}.stat small{line-height:1.6}.file-card{min-width:0;flex-wrap:wrap}.file-card>div:last-child{min-width:0}}
+</style>
 </head>
 <body>
 <script id="mobasm-data">
@@ -677,50 +684,8 @@ renderLessons();renderVideoLessons();renderEssays();renderMap();renderQuiz();ren
 <script src="assets/community-reader.js?v=8"></script>
 <script src="assets/ux-recovery.js?v=6"></script>
 <!-- Legacy PeerJS friend system removed; the account-based social API is the single source of truth. -->
-<script>
-(()=>{'use strict';
-const $=s=>document.querySelector(s),key='mob_friends_v1';
-let peer=null,conns=new Map(),roomCode='',host=false,quiz=null,quizAnswered=false,score=0,questionIndex=0,timerEnd=0,timerInt=null,remaining=1500,pendingChallengeFor=null;
-let friends=JSON.parse(localStorage.getItem(key)||'[]'),scores={},answersThisQ=new Set();
-const name=()=>localStorage.getItem('mob_friend_name')||'طالبة';
-const saveFriends=()=>localStorage.setItem(key,JSON.stringify(friends));
-const send=(data)=>{for(const c of conns.values())if(c.open)try{c.send(data)}catch{}};
-const showStatus=t=>{const e=$('#friendPeerStatus');if(e)e.textContent=t};
-function renderFriends(){const host=$('#friendList');if(!host)return;host.innerHTML=friends.length?friends.map((f,i)=>'<div class="friend-row"><span>🐱 '+esc(f.name)+'<small style="display:block;color:var(--muted)">'+(conns.has(f.id)&&conns.get(f.id).open?'متصلة':'غير متصلة')+' • '+(f.progress?.sessions||0)+' جلسة</small></span><div><button class="btn secondary" data-friend-connect="'+i+'">اتصال</button> <button class="btn" data-friend-challenge="'+i+'">تحدي 🏆</button></div></div>').join(''):'<p class="muted">لسه مفيش أصدقاء مضافين.</p>';host.querySelectorAll('[data-friend-connect]').forEach(b=>b.onclick=()=>connect(friends[+b.dataset.friendConnect].id));host.querySelectorAll('[data-friend-challenge]').forEach(b=>b.onclick=()=>{const f=friends[+b.dataset.friendChallenge];let c=conns.get(f.id);if(c?.open)c.send({type:'challenge-invite',name:name()});else{pendingChallengeFor=f.id;connect(f.id);showStatus('بنحاول نوصل لصديقتك لإرسال التحدي…')}})}
-function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function setRoom(){const c=$('#friendRoomCode');if(c)c.value=roomCode;$('#friendRoomStatus').textContent=roomCode?'كود الغرفة جاهز':'لا توجد غرفة نشطة';$('#friendCopyRoom').disabled=!roomCode}
-function updateMembers(){const n=1+[...conns.values()].filter(c=>c.open).length;$('#friendRoomMembers').textContent='المتصلون في غرفتك: '+n+' • '+name();renderFriends()}
-function addConn(c){conns.set(c.peer,c);c.on('open',()=>{showStatus('متصلة بجهاز '+c.peer.slice(0,8));c.send({type:'hello',name:name(),progress:getProgress()});if(pendingChallengeFor===c.peer){c.send({type:'challenge-invite',name:name()});pendingChallengeFor=null;showStatus('تم إرسال طلب التحدي.')}updateMembers();renderFriends()});c.on('data',d=>handle(c,d));c.on('close',()=>{conns.delete(c.peer);updateMembers()});c.on('error',()=>{conns.delete(c.peer);updateMembers()})}
-function getProgress(){return {sessions:+localStorage.getItem('tal_sessions')||0,minutes:+localStorage.getItem('tal_minutes')||0,score:+localStorage.getItem('mob_friend_points')||0}}
-function handle(c,d){if(!d||typeof d!=='object')return;
- if(d.type==='hello'){c.send({type:'hello-back',name:name(),progress:getProgress()});$('#friendProgress').textContent=(d.name||'صديقتك')+' • '+(d.progress?.sessions||0)+' جلسة • '+(d.progress?.minutes||0)+' دقيقة مذاكرة';const f=friends.find(x=>x.id===c.peer);if(f){f.progress=d.progress||f.progress;saveFriends();renderFriends()}}
- if(d.type==='hello-back'){$('#friendProgress').textContent=(d.name||'صديقتك')+' • '+(d.progress?.sessions||0)+' جلسة • '+(d.progress?.minutes||0)+' دقيقة مذاكرة';const f=friends.find(x=>x.id===c.peer);if(f){f.progress=d.progress||f.progress;saveFriends();renderFriends()}}
- if(d.type==='timer'){remaining=d.remaining;drawTimer();if(d.running){timerEnd=Date.now()+remaining*1000;startTimerTick()}else stopTimerTick()}
- if(d.type==='challenge-invite'){const accepted=confirm((d.name||'صديقتك')+' بتتحداكي في أسئلة الأراضي 🐱\\nتوافقي؟');c.send({type:'challenge-response',accepted,name:name()});if(accepted){host=false;showStatus('قبلتي التحدي! استني صاحبتك تبدأ.')}else showStatus('اعتذرتِ عن التحدي.')}
- if(d.type==='challenge-response'){if(d.accepted){host=true;showStatus((d.name||'صديقتك')+' قبلت التحدي!');startQuiz()}else showStatus((d.name||'صديقتك')+' اعتذرت عن التحدي.')}
- if(d.type==='quiz-start'){quiz=d.question;quizAnswered=false;renderQuestion(d.index,d.total)}
- if(d.type==='quiz-answer'){const who=d.name+' ('+c.peer.slice(0,4)+')';scores[who]=(scores[who]||0)+(d.correct?1:0);answersThisQ.add(c.peer);renderScores();if(host&&d.index===questionIndex)maybeNext()}
- if(d.type==='quiz-result'){scores=d.scores||scores;renderScores();if(d.next){quiz=d.next;questionIndex=d.index;quizAnswered=false;renderQuestion(d.index,d.total)}else if(d.done)$('#friendQuizArea').innerHTML='<h3>انتهى التحدي! 🏆</h3>'}
-}
-function createPeer(){return new Promise((resolve,reject)=>{if(!window.Peer){reject(Error('تعذر تحميل خدمة الاتصال.'));return}const permanent=localStorage.getItem('mob_friend_code')||('mobasm-'+(crypto.randomUUID?crypto.randomUUID().replaceAll('-','').slice(0,18):Math.random().toString(36).slice(2,20)));localStorage.setItem('mob_friend_code',permanent);peer=new Peer(permanent);peer.on('open',id=>resolve(id));peer.on('connection',c=>addConn(c));peer.on('error',e=>showStatus(e.type==='unavailable-id'?'كودك الدائم مستخدم في تبويب آخر. أغلقي التبويب الآخر.':'مشكلة اتصال: '+e.type));setTimeout(()=>{if(!peer?.open)reject(Error('الاتصال اتأخر. جربي مرة أخرى.'))},12000)})}
-async function createRoom(){try{if(!peer||peer.destroyed){const id=await createPeer();roomCode=id}else roomCode=peer.id;host=true;setRoom();showStatus('الغرفة جاهزة. ابعتي الكود لصديقتك.')}catch(e){showStatus(e.message)}}
-async function connect(id){id=String(id||'').trim();if(!id)return;try{if(!peer||peer.destroyed)await createPeer();const c=peer.connect(id,{reliable:true,serialization:'json'});addConn(c);showStatus('بنحاول نتصل…');}catch(e){showStatus('تعذر الاتصال: '+e.message)}}
-function addFriend(){const n=$('#friendNameInput').value.trim(),id=$('#friendIdInput').value.trim();if(!n||!id){showStatus('اكتبي اسم الصديقة وكودها.');return}if(!friends.some(f=>f.id===id)){friends.push({name:n,id});saveFriends()}renderFriends();connect(id);$('#friendNameInput').value='';$('#friendIdInput').value=''}
-function drawTimer(){const m=Math.floor(remaining/60),s=remaining%60;$('#friendTimerDisplay').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
-function stopTimerTick(){clearInterval(timerInt);timerInt=null}
-function startTimerTick(){stopTimerTick();timerInt=setInterval(()=>{remaining=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));drawTimer();if(!remaining){stopTimerTick();$('#friendTimerStatus').textContent='خلصت جلسة المذاكرة! عاش 🐾';send({type:'timer',remaining:0,running:false})}},500)}
-function timerBroadcast(running){send({type:'timer',remaining,running});if(running){timerEnd=Date.now()+remaining*1000;startTimerTick()}else stopTimerTick()}
-function renderQuestion(i,total){if(!quiz)return;$('#friendQuizArea').innerHTML='<div class="muted">السؤال '+(i+1)+' من '+total+'</div><div class="friend-q">'+esc(quiz.q)+'</div>'+quiz.options.map((o,j)=>'<button class="friend-option" data-answer="'+j+'">'+esc(o)+'</button>').join('')+'<div id="friendFeedback" class="muted"></div>';$('#friendQuizArea').querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>answer(+b.dataset.answer))}
-function answer(index){if(quizAnswered||!quiz)return;quizAnswered=true;const correct=index===quiz.correct;answersThisQ.add('self');if(correct){score++;localStorage.setItem('mob_friend_points',String((+localStorage.getItem('mob_friend_points')||0)+1))}$('#friendQuizArea').querySelectorAll('[data-answer]').forEach((b,j)=>{b.disabled=true;if(j===quiz.correct)b.style.borderColor='#39a66b';if(j===index&&!correct)b.style.borderColor='#d65c77'});$('#friendFeedback').textContent=(correct?'إجابة صحيحة! +1 ⭐ ':'الإجابة الصحيحة: '+quiz.options[quiz.correct]+' • ')+(quiz.reason||'');send({type:'quiz-answer',name:name(),correct,index:questionIndex});if(host){const own=name()+' (أنتِ)';scores[own]=(scores[own]||0)+(correct?1:0);renderScores();maybeNext()}}
-function renderScores(){$('#friendScores').innerHTML='<b>النقاط</b>'+Object.entries(scores).map(([n,v])=>'<div class="friend-row">'+esc(n)+' <b>⭐ '+v+'</b></div>').join('')}
-function pickQuestion(){const q=window.MOB_QUIZ_POOL||[];if(!q.length)return null;const x=q[Math.floor(Math.random()*q.length)];return {q:x[1],options:x[2],correct:x[3],reason:x[4]}}
-function startQuiz(){if(!host){$('#friendQuizArea').textContent='ابدئي التحدي من الجهاز اللي أنشأ الغرفة.';return}const q=pickQuestion();if(!q){$('#friendQuizArea').textContent='بنك الأسئلة غير جاهز.';return}scores={[name()+' (أنتِ)']:0};answersThisQ=new Set();if(![...conns.values()].some(c=>c.open))scores['القط المنافس 🤖']=0;questionIndex=0;quiz=q;quizAnswered=false;renderScores();renderQuestion(0,10);send({type:'quiz-start',question:q,index:0,total:10})}
-function maybeNext(){if(!host)return;const connected=[...conns.values()].filter(c=>c.open).length;if(connected>0&&answersThisQ.size<connected+1)return;if(connected===0)scores['القط المنافس 🤖']+=Math.random()<.55?1:0;setTimeout(()=>{questionIndex++;answersThisQ=new Set();if(questionIndex>=10){send({type:'quiz-result',scores,done:true});$('#friendQuizArea').innerHTML='<h3>خلص التحدي! 🏆</h3>';return}const q=pickQuestion();quiz=q;quizAnswered=false;renderQuestion(questionIndex,10);send({type:'quiz-result',scores,next:q,index:questionIndex,total:10})},1200)}
-function init(){const input=$('#friendDisplayName');input.value=name();$('#friendSaveName').onclick=()=>{localStorage.setItem('mob_friend_name',input.value.trim()||'طالبة');showStatus('تم حفظ الاسم. كودك الدائم: '+localStorage.getItem('mob_friend_code'));send({type:'hello',name:name(),progress:getProgress()})};$('#friendCreateRoom').onclick=createRoom;$('#friendJoinRoom').onclick=()=>{roomCode=$('#friendRoomCode').value.trim();host=false;setRoom();connect(roomCode)};$('#friendCopyRoom').onclick=()=>{if(roomCode)navigator.clipboard?.writeText(roomCode).then(()=>showStatus('تم نسخ كود الغرفة.')).catch(()=>showStatus('حددي الكود وانسخيه يدويًا.'))};$('#friendAddBtn').onclick=addFriend;$('#friendCopyMyCode').onclick=()=>{const v=$('#friendMyCode').value;if(v)navigator.clipboard?.writeText(v).then(()=>showStatus('تم نسخ كودك الدائم.')).catch(()=>showStatus('حددي الكود وانسخيه يدويًا.'))};$('#friendTimerStart').onclick=()=>{remaining=1500;timerBroadcast(true);$('#friendTimerStatus').textContent='جلسة 25 دقيقة بدأت عندك وعند صديقتك.'};$('#friendTimerPause').onclick=()=>timerBroadcast(false);$('#friendTimerReset').onclick=()=>{remaining=1500;timerBroadcast(false);drawTimer()};$('#friendStartQuiz').onclick=startQuiz;drawTimer();renderFriends();if(!peer||peer.destroyed)createPeer().then(id=>{const code=$('#friendMyCode');if(code)code.value=id;showStatus('كودك الدائم جاهز: '+id)}).catch(e=>showStatus(e.message));else{const code=$('#friendMyCode');if(code)code.value=peer.id;showStatus('كودك الدائم جاهز: '+peer.id)}}
-document.addEventListener('DOMContentLoaded',init);
-document.addEventListener('click',e=>{if(e.target.closest('[data-view="friends"]'))setTimeout(init,80)});
-})();
-</script>
+<!-- Removed obsolete PeerJS friend controller; account-based social API is authoritative. -->
+
 <script src="assets/group-challenges.js?v=4"></script>
 </body>
 </html>
