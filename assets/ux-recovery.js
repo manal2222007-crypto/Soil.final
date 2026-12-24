@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s);\nconst esc=s=>String(s??'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));\nfunction catFor(id){let n=0;for(const ch of String(id||''))n=(n*31+ch.charCodeAt(0))>>>0;return CAT[n%CAT.length]}
 const CAT=['🐱','😺','😸','😻','😽','🙀','😹','😿'];
 const uid=localStorage.getItem('mob_uid')||'';
 const catKey='mob_cat_avatar_v1';
@@ -79,7 +79,7 @@ function render(events){
  const box=$('#mobInboxRows');if(!box)return;
  box.innerHTML=incoming.length?incoming.map(x=>{
   const friend=x.type==='friend-request',kind=friend?'friend':'challenge',from=x.fromName||'مذاكر',label=friend?'طلب إضافة صداقة':'دعوة تحدي مذاكرة 🏆';
-  return '<div class="mob-inbox-row"><div><b>'+avatar+' '+from+'</b><small>'+label+'</small></div><div class="mob-inbox-actions"><button class="mob-action primary" data-inbox-action="accept" data-id="'+x.id+'" data-type="'+kind+'">موافقة</button><button class="mob-action" data-inbox-action="decline" data-id="'+x.id+'" data-type="'+kind+'">رفض</button></div></div>'
+  return '<div class="mob-inbox-row"><div><b>'+catFor(x.from)+' '+esc(from)+'</b><small>'+esc(label)+'</small></div><div class="mob-inbox-actions"><button class="mob-action primary" data-inbox-action="accept" data-id="'+x.id+'" data-type="'+kind+'">موافقة</button><button class="mob-action" data-inbox-action="decline" data-id="'+x.id+'" data-type="'+kind+'">رفض</button></div></div>'
  }).join(''):'<p class="empty">مفيش طلبات جديدة حاليًا. أول ما حد يبعتلك طلب أو يتحداكي هيظهر هنا 💗</p>';
 }
 async function refresh(){
