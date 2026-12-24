@@ -492,10 +492,6 @@ function socialApiLayer(){
    const retry=event.target.closest('[data-code-retry]');
    if(retry){sendFriendRequest(retry.dataset.codeRetry)}
   });
-  $('#mobOtherOnlineList').addEventListener('click',event=>{
-   const add=event.target.closest('[data-add-online]');
-   if(add)sendFriendRequest(add.dataset.addOnline);
-  });
   renderFriends();
  }
  async function addFriendByCode(){
