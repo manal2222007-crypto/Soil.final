@@ -1,0 +1,6 @@
+{
+  "name": "al-mobasmagtya",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
