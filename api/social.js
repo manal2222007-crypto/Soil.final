@@ -190,7 +190,7 @@ export default async function handler(req, res) {
         latestRecords(PREFIX + '/friend-requests/'),
         latestRecords(PREFIX + '/challenges/')
       ]);
-      const online = results[0].map(row => row.value).filter(value => now - Number(value.lastSeen || 0) < 45_000);
+      const online = results[0].map(row => row.value).filter(value => now - Number(value.lastSeen || 0) < 180_000);
       const friendRows = results[1].map(row => row.value);
       const friendRequests = friendRows.filter(value =>
         (value.to === uid && value.status === 'pending') ||
@@ -508,6 +508,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'إجراء غير معروف.' });
   } catch (error) {
     const status = Number(error?.statusCode) || 500;
-    return res.status(status).json({ error: status === 500 ? 'تعذر إكمال الطلب حاليًا. جربي مرة أخرى.' : error.message });
+    const detail = String(error?.message || error?.name || '');
+    console.error('[social-api]', action, error?.name || 'Error', detail);
+    const suspended = /suspend|blocked|quota|usage.?exceed/i.test(detail + ' ' + String(error?.name || ''));
+    const message = suspended
+      ? 'خدمة الأصدقاء والتحديات متوقفة مؤقتًا لأن مخزن البيانات في Vercel تجاوز حد الاستخدام. يلزم إعادة تفعيله من Vercel.'
+      : status === 500 ? 'تعذر إكمال الطلب حاليًا. جربي مرة أخرى.' : error.message;
+    return res.status(status).json({ error: message, code: suspended ? 'BLOB_STORE_SUSPENDED' : undefined });
   }
 }
