@@ -562,24 +562,12 @@ function socialApiLayer(){
  }
  function processFriendEvents(events){
   events.forEach(event=>{
-   if(event.to===uid&&event.status==='pending'&&!promptedFriends.has(event.id)){
-    promptedFriends.add(event.id);
-    showSocialModal((event.fromName||'مذاكر')+' بعتتلك طلب إضافة', 'تضيفيها عندك وتظهروا لبعض في قائمة الأصدقاء؟','قبول الطلب','رفض',
-     async()=>{await api('friend-resolve',{id:event.id,status:'accepted'});saveFriend(event.from,event.fromName||'صديقة','accepted');renderFriends();status('اتقبل طلب الصداقة. تقدري تبعتي تحدي دلوقتي 💗')},
-     async()=>{await api('friend-resolve',{id:event.id,status:'declined'});status('تم رفض طلب الصداقة.')});
-   }
    if(event.from===uid&&event.status==='accepted'){saveFriend(event.to,event.targetName||'صديقة','accepted');renderFriends();status('صديقتك قبلت طلب الإضافة 💗')}
    if(event.from===uid&&event.status==='declined'){saveFriend(event.to,event.targetName||'صديقة','declined');renderFriends();status('طلب الإضافة اترفض. تقدري تعيدي الطلب لاحقًا.')}
   });
  }
  function processChallengeEvents(events){
   events.forEach(event=>{
-   if(event.target===uid&&event.status==='pending'&&!promptedChallenges.has(event.id)){
-    promptedChallenges.add(event.id);
-    showSocialModal((event.fromName||'صديقتك')+' بتطلب تتحداكي 🏆','تقبلي تحدي مذاكرة من غير غرف ولا أكواد غرف؟','أقبل التحدي 💪','رفض',
-     async()=>{await api('challenge-resolve',{id:event.id,status:'accepted'});startChallenge(event);status('بدأ التحدي! كل واحدة تجاوب في وقتها 💗')},
-     async()=>{await api('challenge-resolve',{id:event.id,status:'declined'});status('تم رفض طلب التحدي.')});
-   }
    if(event.status==='accepted'&&(event.from===uid||event.target===uid))startChallenge(event);
    if(event.status==='declined'&&event.from===uid)status((event.targetName||'صديقتك')+' اعتذرت عن التحدي.');
   });
@@ -663,9 +651,44 @@ function socialApiLayer(){
   catch(error){status(error.message,true)}
   finally{duelRefreshBusy=false}
  }
+ function mountNotificationBell(){
+  const top=$('.top-actions');if(!top||$('#mobTopNotificationWrap'))return;
+  const wrap=document.createElement('div');wrap.id='mobTopNotificationWrap';wrap.style.cssText='position:relative;display:inline-flex;align-items:center';
+  wrap.innerHTML='<button id="mobTopNotificationBell" class="mob-action" type="button" aria-label="الإشعارات">🔔 <span id="mobTopNotificationCount" style="display:none;background:#e56b9d;color:white;border-radius:99px;padding:1px 6px;font-size:10px">0</span></button><div id="mobTopNotificationPanel" style="display:none;position:absolute;top:calc(100% + 10px);left:0;width:min(88vw,360px);max-height:65vh;overflow:auto;background:white;color:#594555;border:1px solid #efd9e6;border-radius:17px;box-shadow:0 14px 38px #65405a30;padding:12px;z-index:100120"><b>إشعاراتك 💌</b><div id="mobTopNotificationItems" style="display:grid;gap:8px;margin-top:10px"></div></div>';
+  top.prepend(wrap);
+  wrap.addEventListener('click',async event=>{
+   const bell=event.target.closest('#mobTopNotificationBell');if(bell){const panel=$('#mobTopNotificationPanel');panel.style.display=panel.style.display==='none'?'block':'none';return}
+   const acceptFriend=event.target.closest('[data-notice-friend-accept]'),declineFriend=event.target.closest('[data-notice-friend-decline]');
+   const acceptChallenge=event.target.closest('[data-notice-challenge-accept]'),declineChallenge=event.target.closest('[data-notice-challenge-decline]');
+   try{
+    if(acceptFriend||declineFriend){
+     const id=(acceptFriend||declineFriend).dataset.id,statusValue=acceptFriend?'accepted':'declined';
+     const result=await api('friend-resolve',{id,status:statusValue});
+     if(acceptFriend)saveFriend(result.event.from,result.event.fromName||'صديقة','accepted');
+     await pollSnapshot();return;
+    }
+    if(acceptChallenge||declineChallenge){
+     const id=(acceptChallenge||declineChallenge).dataset.id,statusValue=acceptChallenge?'accepted':'declined';
+     const result=await api('challenge-resolve',{id,status:statusValue});
+     if(acceptChallenge)startChallenge(result.event);
+     await pollSnapshot();return;
+    }
+   }catch(error){status(error.message,true)}
+  });
+  document.addEventListener('click',event=>{if(!wrap.contains(event.target)){const panel=$('#mobTopNotificationPanel');if(panel)panel.style.display='none'}});
+ }
+ function renderNotificationBell(data){
+  mountNotificationBell();
+  const friends=(data.friendRequests||[]).filter(x=>x.to===uid&&x.status==='pending');
+  const challenges=(data.challenges||[]).filter(x=>x.target===uid&&x.status==='pending');
+  const count=friends.length+challenges.length,badge=$('#mobTopNotificationCount'),items=$('#mobTopNotificationItems');
+  if(badge){badge.textContent=String(count);badge.style.display=count?'inline-block':'none'}
+  if(items)items.innerHTML=count?friends.map(x=>'<div style="padding:10px;border:1px solid #f1dce6;border-radius:12px;background:#fff8fb"><b>💌 '+esc(x.fromName||'طالبة')+' بعتت طلب صداقة</b><div style="display:flex;gap:7px;margin-top:8px"><button class="mob-action primary" data-notice-friend-accept data-id="'+esc(x.id)+'">قبول</button><button class="mob-action" data-notice-friend-decline data-id="'+esc(x.id)+'">رفض</button></div></div>').join('')+challenges.map(x=>'<div style="padding:10px;border:1px solid #f1dce6;border-radius:12px;background:#fff8fb"><b>🏆 '+esc(x.fromName||'صديقتك')+' بعتت تحدي أسئلة</b><div style="display:flex;gap:7px;margin-top:8px"><button class="mob-action primary" data-notice-challenge-accept data-id="'+esc(x.id)+'">قبول التحدي</button><button class="mob-action" data-notice-challenge-decline data-id="'+esc(x.id)+'">رفض</button></div></div>').join(''):'<p style="font-size:12px;color:#8b7a88;margin:6px 0">مفيش إشعارات جديدة دلوقتي 🌸</p>';
+ }
  function renderSnapshot(data){
   online=(data.online||[]).filter(x=>x.uid!==uid);
   renderFriends();
+  renderNotificationBell(data);
   processFriendEvents(data.friendRequests||[]);
   processChallengeEvents(data.challenges||[]);
  }
@@ -693,7 +716,7 @@ function socialApiLayer(){
   name=String(nextName||'').trim().slice(0,28)||('مذاكر '+uid.slice(-3));
   localStorage.setItem('mob_name',name);heartbeat();
  };
- mountSocialBar();mountFriendsPanel();
+ mountSocialBar();mountFriendsPanel();mountNotificationBell();
  heartbeat().then(pollSnapshot);
  const heartbeatTimer=setInterval(heartbeat,18_000);
  const pollTimer=setInterval(pollSnapshot,5_500);
