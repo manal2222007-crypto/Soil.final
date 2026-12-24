@@ -116,8 +116,7 @@ async function refresh(){
  }catch{}finally{busy=false}
 }
 function init(){
- addInbox();refresh();setInterval(refresh,5000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ // الإشعارات وطلبات الصداقة لها متحكم واحد داخل community-reader.js لتجنب تكرار الأزرار والنوافذ.
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,1300));else setTimeout(init,1300);
 let pinchStart=null,lastPinchAt=0;
