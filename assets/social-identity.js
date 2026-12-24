@@ -18,7 +18,7 @@ function mount(){
  $('#mobSocialCopyUid').onclick=()=>navigator.clipboard?.writeText(uid()).then(()=>$('#mobSocialStatus').textContent='اتنسخ الكود ✓').catch(()=>$('#mobSocialStatus').textContent='حددي الكود وانسخيه يدويًا.');
  $('#mobSocialSendFriend').onclick=async()=>{const target=$('#mobSocialFriendCode').value.trim();if(!target)return;try{await api('friend-request',{target});$('#mobSocialStatus').textContent='طلب الصداقة اتبعت ✓';$('#mobSocialFriendCode').value='';await refresh()}catch(e){$('#mobSocialStatus').textContent=e.message}};
  $('#mobSocialSendChallenge').onclick=async()=>{const target=$('#mobSocialFriendCode').value.trim();if(!target)return;try{await api('challenge-create',{target});$('#mobSocialStatus').textContent='التحدي اتبعت! هيظهر عند صديقتك كإشعار على الشاشة.';$('#mobSocialFriendCode').value='';await refresh()}catch(e){$('#mobSocialStatus').textContent=e.message}};
- page.addEventListener('click',e=>{const b=e.target.closest('[data-social-open]');if(b)openChallenge(b.dataset.socialOpen)});
+ if(!page.dataset.socialClickBound){page.dataset.socialClickBound='1';page.addEventListener('click',e=>{const b=e.target.closest('[data-social-open]');if(b)openChallenge(b.dataset.socialOpen)})}
 }
 function seeded(list,seed){let x=0;for(const c of seed)x=(x*31+c.charCodeAt(0))>>>0;const a=list.slice();for(let i=a.length-1;i>0;i--){x=(x*1664525+1013904223)>>>0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function pool(){return window.MOB_QUIZ_POOL||[]}
