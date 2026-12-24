@@ -172,15 +172,20 @@ export default async function handler(req, res) {
         latestRecords(PREFIX + '/challenges/')
       ]);
       const online = results[0].map(row => row.value).filter(value => now - Number(value.lastSeen || 0) < 45_000);
-      const friendRequests = results[1].map(row => row.value).filter(value =>
+      const friendRows = results[1].map(row => row.value);
+      const friendRequests = friendRows.filter(value =>
         (value.to === uid && value.status === 'pending') ||
         (value.from === uid && ['accepted', 'declined'].includes(value.status))
       );
+      const friends = friendRows.filter(value => value.status === 'accepted' && (value.from === uid || value.to === uid)).map(value => ({
+        uid: value.from === uid ? value.to : value.from,
+        name: value.from === uid ? (value.targetName || 'صديقة') : (value.fromName || 'صديقة')
+      }));
       const challenges = results[2].map(row => row.value).filter(value =>
         value.type === 'challenge' && (value.target === uid || value.from === uid) &&
         ['pending', 'accepted', 'declined'].includes(value.status)
       );
-      return res.status(200).json({ ok: true, online, friendRequests, challenges, serverTime: now });
+      return res.status(200).json({ ok: true, online, friendRequests, friends, challenges, serverTime: now });
     }
     if (action === 'friend-request') {
       const target = String(body.target || '');
@@ -222,6 +227,24 @@ export default async function handler(req, res) {
       const next = { ...event, status, targetName: user.name, resolvedAt: now, ...(status === 'accepted' ? { startsAt: now, endsAt: now + 10 * 60_000 } : {}) };
       await writeVersioned(base, next, 1);
       return res.status(200).json({ ok: true, event: next });
+    }
+    if (action === 'progress-load') {
+      const record = await latestRecord(PREFIX + '/progress/' + uid);
+      return res.status(200).json({ ok: true, state: record?.state || null, updatedAt: record?.updatedAt || 0 });
+    }
+    if (action === 'progress-save') {
+      const incoming = body.state && typeof body.state === 'object' && !Array.isArray(body.state) ? body.state : {};
+      const state = {};
+      let total = 0;
+      for (const [key, value] of Object.entries(incoming)) {
+        if (!/^(tal_|mob_)/.test(key) || /^(mob_uid|mob_uid_secret|mob_name|mob_cat_avatar|mob_cloud_sync_at|mob_ink_)/.test(key)) continue;
+        if (typeof value !== 'string' || value.length > 30000) continue;
+        total += key.length + value.length;
+        if (total > 140000) break;
+        state[key] = value;
+      }
+      await writeVersioned(PREFIX + '/progress/' + uid, { uid, state, updatedAt: now }, 1);
+      return res.status(200).json({ ok: true, updatedAt: now, keys: Object.keys(state).length });
     }
     if (action === 'group-create') {
       const title = cleanName(body.title || 'تحدي جماعي');
