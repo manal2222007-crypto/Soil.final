@@ -347,7 +347,7 @@ function platformFixes(){
  const previousNavigate=window.navigate;
  if(typeof previousNavigate==='function'&&!window.__mobSafeNavigation){
   window.__mobSafeNavigation=true;
-  window.navigate=function(view){const result=previousNavigate(view);setTimeout(saveAppState,50);return result};
+  window.navigate=function(view){let result;try{result=previousNavigate(view)}catch(error){console.warn('Navigation recovered from a screen renderer error:',error);result=undefined}setTimeout(saveAppState,50);return result};
  }
  document.addEventListener('click',event=>{
   const nav=event.target.closest('[data-view],[data-go]');
@@ -406,6 +406,10 @@ function platformFixes(){
  document.addEventListener('click',event=>{
   const start=event.target.closest('[data-play-unit]');
   if(start){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();startVideo(start.dataset.playUnit);return}
+  const notesButton=event.target.closest('[data-video-notes]');
+  if(notesButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();window.navigate('lessons');if(typeof showLesson==='function')showLesson(Number(notesButton.dataset.videoNotes));return}
+  const downloadButton=event.target.closest('#mobDownloadScript');
+  if(downloadButton){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const list=scenes(videoUnit),txt=list.map((x,i)=>(i+1)+'. '+x.title+'\n'+x.body+'\n'+(x.points||[]).join('\n')+'\n'+(x.recall||'')).join('\n\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));link.download='المبصمجتية-نص-محاضرة-'+videoUnit+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return}
   const prev=event.target.closest('#mobScenePrev');
   if(prev){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();changeVideoScene(-1);return}
   const next=event.target.closest('#mobSceneNext');
@@ -421,7 +425,7 @@ function platformFixes(){
  const oldRenderVideo=window.renderVideoLessons;
  if(typeof oldRenderVideo==='function'&&!window.__mobVideoRenderWrapped){
   window.__mobVideoRenderWrapped=true;
-  window.renderVideoLessons=function(){const result=oldRenderVideo();setTimeout(()=>{if($('#mobSpeechStatus'))showAudioStatus('اختاري «ابدئي الشرح» لتجهيز الصوت، وبعدها اضغطي ▶ في مشغل الصوت. الصوت لا يبدأ تلقائيًا حتى لا يمنعه متصفح الهاتف.')},0);return result};
+  window.renderVideoLessons=function(){let result;try{result=oldRenderVideo()}catch(error){console.warn('Video renderer recovered; delegated controls remain active:',error)}setTimeout(()=>{if($('#mobSpeechStatus'))showAudioStatus('اختاري «ابدئي الشرح» لتجهيز الصوت، وبعدها اضغطي ▶ في مشغل الصوت. الصوت لا يبدأ تلقائيًا حتى لا يمنعه متصفح الهاتف.')},0);return result};
  }
  renderHostedPdfCards();mountNotebook();
  setTimeout(()=>{
