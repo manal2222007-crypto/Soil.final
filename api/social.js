@@ -7,9 +7,12 @@ export default async function handler(req, res) {
   if (!base) return res.status(503).json({ error: 'اتصال قاعدة البيانات غير مضبوط على الخادم.' });
 
   try {
+    const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const headers = { 'Content-Type': 'application/json' };
+    if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
     const upstream = await fetch(base + '/functions/v1/social-api', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(req.body && typeof req.body === 'object' ? req.body : {})
     });
     const raw = await upstream.text();
