@@ -56,7 +56,7 @@ function addInbox(){
   b.onclick=()=>{if(typeof window.navigate==='function')window.navigate('friends');$('#mobRequestsPanel')?.scrollIntoView({behavior:'smooth',block:'start'})};bar.append(b);
  }
  const head=$('.top-actions');if(head&&!$('#mobProfileChip')){
-  const chip=document.createElement('span');chip.id='mobProfileChip';chip.innerHTML='<span style="font-size:18px">'+avatar+'</span><span></span>';chip.querySelector('span:last-child').textContent=localStorage.getItem('mob_name')||'مذاكر';head.prepend(chip);
+  const chip=document.createElement('button');chip.id='mobProfileChip';chip.type='button';chip.title='اضغطي لتعديل اسمك الثابت';chip.innerHTML='<span style="font-size:18px">'+avatar+'</span><span></span>';chip.querySelector('span:last-child').textContent=localStorage.getItem('mob_name')||'مذاكر';chip.addEventListener('click',()=>{const next=prompt('اكتبي الاسم اللي هيظهر لصديقاتك:',localStorage.getItem('mob_name')||'مذاكر');if(next===null)return;const clean=next.trim().slice(0,28);if(!clean)return;localStorage.setItem('mob_name',clean);const label=chip.querySelector('span:last-child');if(label)label.textContent=clean;window.__mobSetDisplayName?.(clean)});head.prepend(chip);
  }
  const page=$('#view-friends');if(page&&!$('#mobRequestsPanel')){
   const panel=document.createElement('section');panel.id='mobRequestsPanel';panel.innerHTML='<h3>🔔 طلبات الصداقة والتحديات</h3><div id="mobInboxRows"><p class="empty">جاري تحميل الطلبات…</p></div><div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="mob-action" id="mobEnableNotifications">تفعيل إشعارات الجهاز</button><small style="color:#907f8d">الإشعارات تحتاج سماحًا منك من المتصفح.</small></div>';
