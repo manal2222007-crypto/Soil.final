@@ -674,7 +674,7 @@ renderLessons();renderVideoLessons();renderEssays();renderMap();renderQuiz();ren
  setInterval(()=>{try{if(typeof remaining!=='undefined'&&typeof activeMode!=='undefined')localStorage.setItem('mob_timer_state',JSON.stringify({remaining,mode:activeMode,at:Date.now()}))}catch{}},2500);
 })();</script>
 <!-- Single social identity + challenge controller is provided by community-reader.js. -->
-<script src="assets/community-reader.js?v=5"></script>
+<script src="assets/community-reader.js?v=6"></script>
 <script src="assets/ux-recovery.js?v=6"></script>
 <!-- Legacy PeerJS friend system removed; the account-based social API is the single source of truth. -->
 <script>
