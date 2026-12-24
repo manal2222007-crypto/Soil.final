@@ -83,6 +83,19 @@ async function latestRecord(base) {
   blobs.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
   return readBlob(blobs[0]);
 }
+async function groupMemberUids(id, event) {
+  const rows = await latestRecords(PREFIX + '/group-challenges/' + id + '/members/');
+  const members = new Set([...(event.participants || []), ...rows.map(row => row.value?.uid)].filter(validUid));
+  return [...members];
+}
+async function isGroupMember(id, event, memberUid) {
+  if ((event.participants || []).includes(memberUid)) return true;
+  return !!(await latestRecord(PREFIX + '/group-challenges/' + id + '/members/' + memberUid));
+}
+async function addGroupMember(id, memberUid, memberName) {
+  await writeVersioned(PREFIX + '/group-challenges/' + id + '/members/' + memberUid,
+    { uid: memberUid, name: cleanName(memberName), joinedAt: Date.now() }, 1);
+}
 async function writeVersioned(base, value, keep) {
   if (!TOKEN) throw new Error('The Blob store is not connected to this project.');
   if (!SECRET) throw new Error('Social encryption is not configured.');
@@ -263,33 +276,53 @@ export default async function handler(req, res) {
       const mode = body.mode === 'study' ? 'study' : 'challenge';
       const event = { id, type: mode === 'study' ? 'study-room' : 'group-challenge', mode, title, host: uid, hostName: user.name, status: 'open', duration, questionCount, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], createdAt: now };
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
+      await addGroupMember(id, uid, user.name);
       return res.status(200).json({ ok: true, event });
     }
-    if (action === 'friend-study-create') {
+    if (action === 'friend-study-create' || action === 'friend-group-create') {
       const target = String(body.target || '');
-      if (!validUid(target) || target === uid) return res.status(400).json({ error: 'كود الصديقة غير صالح.' });
       const friendRows = await latestRecords(PREFIX + '/friend-requests/');
-      const isFriend = friendRows.some(row => {
-        const item = row.value;
-        return item.status === 'accepted' && ((item.from === uid && item.to === target) || (item.from === target && item.to === uid));
-      });
-      if (!isFriend) return res.status(403).json({ error: 'لازم تكونوا أصدقاء الأول.' });
-      const targetProfile = await latestRecord(PREFIX + '/users/' + target);
-      if (!targetProfile) return res.status(404).json({ error: 'حساب الصديقة غير موجود.' });
+      const acceptedFriends = [...new Set(friendRows.map(row => row.value).filter(item =>
+        item.status === 'accepted' && (item.from === uid || item.to === uid)
+      ).map(item => item.from === uid ? item.to : item.from).filter(friendUid => validUid(friendUid) && friendUid !== uid))];
+      const invited = action === 'friend-group-create' || target === 'all'
+        ? acceptedFriends
+        : (validUid(target) && target !== uid && acceptedFriends.includes(target) ? [target] : []);
+      if (!invited.length) return res.status(400).json({ error: action === 'friend-group-create' || target === 'all' ? 'ضيفي أصدقاء واقبلي طلباتهم الأول عشان تعملي غرفة.' : 'لازم تكونوا أصدقاء الأول.' });
       const duration = Math.max(5, Math.min(60, Number(body.duration) || 25));
       const id = 'g-' + crypto.randomUUID();
-      const event = { id, type: 'study-room', mode: 'study', title: cleanName(body.title || 'مذاكرة ثنائية'), host: uid, hostName: user.name, status: 'open', duration, questionCount: 30, startsAt: now, endsAt: now + duration * 60_000, participants: [uid], invited: [target], private: true, createdAt: now };
+      const isChallenge = action === 'friend-group-create';
+      const event = {
+        id, type: isChallenge ? 'group-challenge' : 'study-room', mode: isChallenge ? 'challenge' : 'study',
+        title: cleanName(body.title || (isChallenge ? 'تحدي الأصدقاء' : 'مذاكرة مع الأصدقاء')),
+        host: uid, hostName: user.name, status: 'open', duration, questionCount: 30,
+        startsAt: now, endsAt: now + duration * 60_000, participants: [uid], invited,
+        private: true, createdAt: now
+      };
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/meta', event, 1);
-      return res.status(200).json({ ok: true, event });
+      await addGroupMember(id, uid, user.name);
+      return res.status(200).json({ ok: true, event, invitedCount: invited.length });
     }
     if (action === 'group-list') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
-      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now && (value.private !== true || (value.participants || []).includes(uid) || (value.invited || []).includes(uid))).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
-      return res.status(200).json({ ok: true, groups });
+      const candidates = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && value.status === 'open' && Number(value.endsAt) > now).sort((a,b)=>b.createdAt-a.createdAt);
+      const groups = [];
+      for (const value of candidates) {
+        const participants = await groupMemberUids(value.id, value);
+        if (value.private !== true || participants.includes(uid) || (value.invited || []).includes(uid)) {
+          groups.push({ ...value, participants, participantCount: participants.length });
+        }
+      }
+      return res.status(200).json({ ok: true, groups: groups.slice(0,100) });
     }
     if (action === 'group-inbox') {
       const rows = await latestRecords(PREFIX + '/group-challenges/');
-      const groups = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && ((value.participants || []).includes(uid) || (value.invited || []).includes(uid)) && Number(value.endsAt) > now).slice(0,30);
+      const candidates = rows.map(row => row.value).filter(value => value && ['group-challenge','study-room'].includes(value.type) && Number(value.endsAt) > now);
+      const groups = [];
+      for (const value of candidates) {
+        const participants = await groupMemberUids(value.id, value);
+        if (participants.includes(uid) || (value.invited || []).includes(uid)) groups.push({ ...value, participants });
+      }
       const notifications = [];
       for (const group of groups) {
         if ((group.invited || []).includes(uid) && !(group.participants || []).includes(uid)) {
@@ -314,21 +347,21 @@ export default async function handler(req, res) {
       const id = assertId(body.id);
       const base = PREFIX + '/group-challenges/' + id + '/meta';
       const event = await latestRecord(base);
-      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now || (event.private === true && !(event.invited || []).includes(uid) && !(event.participants || []).includes(uid))) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو الدعوة مش موجهة لحسابك.' });
-      const participants = [...new Set([...(event.participants || []), uid])];
-      const next = { ...event, participants, updatedAt: now };
-      await writeVersioned(base, next, 1);
-      return res.status(200).json({ ok: true, event: next });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || event.status !== 'open' || Number(event.endsAt) <= now || (event.private === true && !(event.invited || []).includes(uid) && !(await isGroupMember(id, event, uid)))) return res.status(404).json({ error: 'التحدي الجماعي انتهى أو الدعوة مش موجهة لحسابك.' });
+      await addGroupMember(id, uid, user.name);
+      const participants = await groupMemberUids(id, event);
+      return res.status(200).json({ ok: true, event: { ...event, participants, participantCount: participants.length } });
     }
     if (action === 'group-state') {
       const id = assertId(body.id);
       const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid)) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || !(await isGroupMember(id, event, uid))) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
+      const memberUids = await groupMemberUids(id, event);
       const rows = await latestRecords(PREFIX + '/group-challenges/' + id + '/scores/');
       const scores = rows.map(row => row.value).filter(Boolean).sort((a,b)=>(b.points||0)-(a.points||0));
       const presenceRows = await latestRecords(PREFIX + '/presence/');
       const presence = new Map(presenceRows.map(row => [row.value.uid, row.value]));
-      const participants = (event.participants || []).map(participantUid => {
+      const participants = memberUids.map(participantUid => {
         const score = scores.find(item => item.uid === participantUid);
         const profile = presence.get(participantUid);
         return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0, lastMilestoneAt: score?.lastMilestoneAt || 0 };
@@ -350,11 +383,11 @@ export default async function handler(req, res) {
       }));
       const messageRows = await latestRecords(PREFIX + '/group-challenges/' + id + '/messages/');
       const messages = messageRows.map(row => row.value).sort((a,b)=>a.createdAt-b.createdAt).slice(-30);
-      return res.status(200).json({ ok: true, event, scores, participants, tests, exams, messages, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
+      return res.status(200).json({ ok: true, event: { ...event, participants: memberUids, participantCount: memberUids.length }, scores, participants, tests, exams, messages, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
     }
     if (action === 'group-message') {
       const id = assertId(body.id), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      if (!event || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
       const message = String(body.message || '').replace(/[<>]/g, '').trim().slice(0, 240);
       if (!message) return res.status(400).json({ error: 'اكتبي رسالة قصيرة.' });
       const item = { id: 'm-' + crypto.randomUUID(), uid, name: user.name, message, createdAt: now };
@@ -363,7 +396,7 @@ export default async function handler(req, res) {
     }
     if (action === 'group-test-create') {
       const id = assertId(body.id), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      if (!event || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
       const question = String(body.question || '').replace(/[<>]/g, '').trim().slice(0, 700);
       const options = Array.isArray(body.options) ? body.options.slice(0, 6).map(x => String(x).replace(/[<>]/g, '').slice(0, 180)) : [];
       const correctIndex = Number(body.correctIndex);
@@ -374,7 +407,7 @@ export default async function handler(req, res) {
     }
     if (action === 'group-test-answer') {
       const id = assertId(body.id), testId = assertId(body.testId), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
+      if (!event || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'الغرفة انتهت أو لم تنضمي إليها.' });
       const base = PREFIX + '/group-challenges/' + id + '/tests/' + testId;
       const test = await latestRecord(base + '/meta');
       if (!test || test.status !== 'open' || now > Number(test.endsAt) || test.author === uid) return res.status(409).json({ error: 'الاختبار لم يعد متاحًا لك.' });
@@ -391,7 +424,7 @@ export default async function handler(req, res) {
     }
     if (action === 'group-exam-create') {
       const id = assertId(body.id), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي انتهى أو لازم تنضمي له الأول.' });
+      if (!event || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي انتهى أو لازم تنضمي له الأول.' });
       const incoming = Array.isArray(body.questions) ? body.questions.slice(0, 25) : [];
       if (incoming.length < 5) return res.status(400).json({ error: 'الامتحان الشامل محتاج 5 أسئلة على الأقل.' });
       const questions = incoming.map(q => {
@@ -400,13 +433,14 @@ export default async function handler(req, res) {
         if (!String(q.question || '').trim() || options.length < 2 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) throw Object.assign(new Error('في سؤال من بنك الأسئلة بياناته غير مكتملة.'), { statusCode: 400 });
         return { question: String(q.question).slice(0, 700), options, correctIndex, explanation: String(q.explanation || '').slice(0, 500) };
       });
-      const exam = { id: 'e-' + crypto.randomUUID(), groupId: id, author: uid, authorName: user.name, questions, status: 'open', createdAt: now, endsAt: Math.min(Number(event.endsAt), now + 30 * 60_000) };
+      const kind = body.kind === 'quiz-challenge' ? 'quiz-challenge' : 'comprehensive';
+      const exam = { id: 'e-' + crypto.randomUUID(), groupId: id, author: uid, authorName: user.name, kind, questions, status: 'open', createdAt: now, endsAt: Math.min(Number(event.endsAt), now + 30 * 60_000) };
       await writeVersioned(PREFIX + '/group-challenges/' + id + '/exams/' + exam.id + '/meta', exam, 1);
       return res.status(200).json({ ok: true, exam: { id: exam.id, questionCount: questions.length } });
     }
     if (action === 'group-exam-answer') {
       const id = assertId(body.id), examId = assertId(body.examId), event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي انتهى أو لازم تنضمي له الأول.' });
+      if (!event || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي انتهى أو لازم تنضمي له الأول.' });
       const base = PREFIX + '/group-challenges/' + id + '/exams/' + examId;
       const exam = await latestRecord(base + '/meta');
       if (!exam || now > Number(exam.endsAt)) return res.status(409).json({ error: 'وقت الامتحان انتهى.' });
@@ -431,7 +465,7 @@ export default async function handler(req, res) {
     if (action === 'group-milestone') {
       const id = assertId(body.id);
       const event = await latestRecord(PREFIX + '/group-challenges/' + id + '/meta');
-      if (!event || !['group-challenge','study-room'].includes(event.type) || !(event.participants || []).includes(uid) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
+      if (!event || !['group-challenge','study-room'].includes(event.type) || !(await isGroupMember(id, event, uid)) || now >= Number(event.endsAt)) return res.status(409).json({ error: 'التحدي غير نشط أو لم تنضمي إليه.' });
       const base = PREFIX + '/group-challenges/' + id + '/scores/' + uid;
       const previous = await latestRecord(base) || { uid, name: user.name, points: 0, answered: 0, correct: 0, lastMilestoneAt: 0 };
       const lastMilestoneAt = Number(previous.lastMilestoneAt || event.startsAt || event.createdAt || now);
