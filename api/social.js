@@ -276,11 +276,13 @@ export default async function handler(req, res) {
       if (!event || event.type !== 'group-challenge' || !(event.participants || []).includes(uid)) return res.status(404).json({ error: 'انضمي للتحدي الأول.' });
       const rows = await latestRecords(PREFIX + '/group-challenges/' + id + '/scores/');
       const scores = rows.map(row => row.value).filter(Boolean).sort((a,b)=>(b.points||0)-(a.points||0));
-      const participants = await Promise.all((event.participants || []).map(async participantUid => {
+      const presenceRows = await latestRecords(PREFIX + '/presence/');
+      const presence = new Map(presenceRows.map(row => [row.value.uid, row.value]));
+      const participants = (event.participants || []).map(participantUid => {
         const score = scores.find(item => item.uid === participantUid);
-        const profile = score ? null : await latestRecord(PREFIX + '/presence/' + participantUid);
+        const profile = presence.get(participantUid);
         return { uid: participantUid, name: score?.name || profile?.name || 'مذاكر', points: score?.points || 0, answered: score?.answered || 0, correct: score?.correct || 0 };
-      }));
+      });
       return res.status(200).json({ ok: true, event, scores, participants, remaining: Math.max(0, Math.ceil((Number(event.endsAt)-now)/1000)), finished: now >= Number(event.endsAt) });
     }
     if (action === 'group-score') {
