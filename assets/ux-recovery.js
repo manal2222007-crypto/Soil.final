@@ -15,7 +15,14 @@ function ensureVisible(){
  if(!home)return;
  const reader=$('#mobReader');
  // A PDF overlay must never survive a fresh page load and cover the whole platform.
- if(reader&&!document.body.dataset.mobReaderOpenedThisLoad){reader.classList.remove('open');reader.style.display='none';document.body.style.overflow='';}
+ if(reader&&!document.body.dataset.mobReaderOpenedThisLoad){
+  reader.classList.remove('open');
+  reader.style.setProperty('display','none','important');
+  reader.style.setProperty('visibility','hidden','important');
+  reader.style.setProperty('pointer-events','none','important');
+  document.body.style.overflow='';
+  document.documentElement.style.overflow='';
+ }
  const active=views.find(v=>v.classList.contains('active'));
  if(!active||getComputedStyle(active).display==='none'){
   views.forEach(v=>v.classList.toggle('active',v===home));
@@ -43,8 +50,12 @@ style.textContent=`
 #mobProfileChip{display:inline-flex;align-items:center;gap:6px;border:1px solid #f0d8e5;background:#fff;border-radius:999px;padding:6px 10px;color:#8f5574;font-size:11px;font-weight:800}
 /* Keep the PDF reader's original responsive grid. The previous forced flex-column
    override collapsed the page canvas on some mobile viewport sizes. */
+#mobReader:not(.open){display:none!important;visibility:hidden!important;pointer-events:none!important}
+#mobReader.open{display:flex!important;visibility:visible!important;pointer-events:auto!important}
+#mobReader .reader-main{min-height:0;flex:1;overflow:hidden}
+#mobReader .reader-stage{min-width:0;min-height:0;width:100%;height:100%;overflow:auto}
+#mobReader .reader-page{flex:0 0 auto}
 #mobReader .reader-side.collapsed{display:none!important}
-#mobReader.open{display:flex!important}
 `;
 document.head.append(style);
 const notifyStyle=document.createElement('style');notifyStyle.textContent=`
