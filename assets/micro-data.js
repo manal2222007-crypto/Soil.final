@@ -247,3 +247,5 @@ window.MICRO_SOURCE_TEXT=[
 '===== صفحة 146 =====',
 'مراحل تقنية PCR تشمل فصل شريطي DNA ثم ارتباط البادئات ثم استطالة الشريط الجديد.'
 ].join('\n');
+
+window.MOB_SOURCE_TEXT=window.MICRO_SOURCE_TEXT;
